@@ -29,8 +29,14 @@ export const POST = handle(async req => {
 });
 
 export const GET = handle(async req => {
-  const u = new URL(req.url), kind = kindOf(u), id = u.searchParams.get("id") ?? "";
+  const u = new URL(req.url), id = u.searchParams.get("id") ?? "";
   if (!/^[\w-]{4,80}$/.test(id)) throw new Refuse(400, "Unknown job.");
+  if (u.searchParams.get("kind") === "clip") {
+    const { output } = await ss(`${PATH.sign}/${id}`); if (!output?.url) throw new Refuse(409, "That clip is not ready yet.");
+    const r = await fetch(output.url, { signal: AbortSignal.timeout(25_000) }); if (!r.ok) throw new Refuse(502, "The signed clip did not load. Try again.");
+    return new Response(await r.arrayBuffer(), { headers: { "Content-Type": "video/mp4", "Cache-Control": "no-store" } });
+  }
+  const kind = kindOf(u);
   const j = await ss(`${PATH[kind]}/${id}`);
   return json({ status: j.status, text: j.text ?? null, url: j.output?.url ?? null, segments: kind === "listen" ? j.segments : undefined });
 });

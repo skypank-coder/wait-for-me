@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { firstTurn, move, type Move } from "./lesson.ts";
 import { classify, LookGate, type Look } from "./look.ts";
 import { answer, lostWords } from "./words.ts";
-import { split } from "./split.ts";
+import { cut, split } from "./split.ts";
 
 const cup = ["Fold the bottom corner up to the top corner.", "Take the right corner. Fold it to the left side.", "Take the left corner. Fold it to the right side.", "Fold the front flap down.", "Turn the paper over. Fold the flap down.", "Now open the cup."].map(text => ({ text }));
 
@@ -49,4 +49,18 @@ describe("splitting", () => {
     expect(s[0].from).toBe(0); expect(s.at(-1)!.to).toBe(14); s.forEach(x => expect(x.to).toBeGreaterThan(x.from));
   });
   it("copes with silence", () => expect(split([], 10)).toEqual([]));
+});
+
+describe("marking steps yourself", () => {
+  const one = [{ text: "", from: 0, to: 30 }], make = (s: { text: string; from: number; to: number }) => s;
+  it("cuts where the video is and covers all of it", () => { const s = cut(cut(one, 10, make), 20, make); expect(s.map(x => [x.from, x.to])).toEqual([[0, 10], [10, 20], [20, 30]]); });
+  it("refuses a sliver", () => { expect(cut(one, .4, make)).toBe(one); expect(cut(one, 29.8, make)).toBe(one); });
+  it("stops at the step limit", () => { let s = one; for (let i = 1; i < 25; i++) s = cut(s, i, make); expect(s.length).toBe(14); });
+});
+
+describe("the bean lesson", () => {
+  const steps = ["Fill the flower pot with dirt.", "Make a hole in the dirt with your finger.", "Put the bean in the hole.", "Cover the bean with dirt.", "Pour a little water on the soil.", "Put the flower pot near a window."].map(text => ({ text }));
+  it.each([["Where do I put the bean?", 2], ["How much water should I give him?", 4], ["How do I cover it?", 3]])("%s", (q, step) => expect(answer(q, steps, 0)).toMatchObject({ kind: "step", step }));
+  it("allows for one fingerspelled letter", () => { const a = answer("Where does Ben go?", steps, 0); expect(a.kind).toBe("step"); if (a.kind === "step") expect([a.step, a.or].sort()).toEqual([2, 3]); });
+  it("admits what the video does not say", () => expect(answer("How many days does it take her to grow?", steps, 0).kind).toBe("unknown"));
 });

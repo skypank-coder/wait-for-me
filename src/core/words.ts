@@ -5,6 +5,9 @@ const SAME: Record<string, string> = { flip: "turn", over: "turn", rotate: "turn
 export const stem = (w: string) => { const s = w.replace(/(ing|ed|es|s)$/, m => (w.length - m.length >= 3 ? "" : m)); return SAME[s] ?? SAME[w] ?? s; };
 export const words = (t: string) => (t.toLowerCase().replace(/[’']/g, "'").match(/[a-z']+|\d+/g) ?? []).filter(w => !STOP.has(w)).map(stem);
 
+/** One letter wrong, missing or extra. Names of things are often fingerspelled, so "bean" can be read as "Ben". */
+const slip = (a: string, b: string): boolean => { if (Math.min(a.length, b.length) < 3 || Math.abs(a.length - b.length) > 1 || a === b) return false; let i = 0; while (a[i] === b[i]) i++; return a.slice(i + 1) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i) || a.slice(i) === b.slice(i + 1); };
+
 export type Answer = { kind: "again" | "slow" | "next" | "back" } | { kind: "step"; step: number; /** another step that fits about as well: ask, do not guess */ or?: number } | { kind: "unknown" };
 
 /** Finds the moment in the video that answers a question. It only ever points at the video; it never writes an answer. */
@@ -22,7 +25,10 @@ export function answer(question: string, steps: Pick<Step, "text">[], current: n
   // "left corner" and "left side" are different places, so word pairs count too.
   const pairs = (t: string) => { const w = words(t); return w.slice(1).map((x, i) => w[i] + " " + x); };
   const askedPairs = pairs(q), docPairs = steps.map(s => new Set(s.text.split(/[.!?]/).flatMap(pairs)));
-  const asked = [...new Set(words(q))];
+  const known = [...new Set(docs.flatMap(d => [...d]))];
+  // Only for a word the lesson does not have, and only when a single lesson word is that close.
+  const mend = (w: string) => { if (known.includes(w)) return w; const near = known.filter(k => slip(w, k)); return near.length === 1 && w[0] === near[0][0] ? near[0] : w; };
+  const asked = [...new Set(words(q).map(mend))];
   const scores = docs.map((d, i) => asked.reduce((s, w) => s + (d.has(w) ? idf(w) : 0), 0) + askedPairs.filter(p => docPairs[i].has(p)).length + (i === current ? 0.35 : 0));
   const top = Math.max(...scores), best = scores.indexOf(top);
   if (top - (best === current ? 0.35 : 0) > 0) {

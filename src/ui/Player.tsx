@@ -99,14 +99,14 @@ export function Player({ lesson, onExit }: { lesson: Lesson; onExit(): void }) {
 
     {stage !== "on" && <section className="setup">
       <div className="setup-copy">
-        <h2>{stage === "finding" ? "Look at the screen" : lesson.sample ? "Get one square piece of paper." : "Get your things ready."}</h2>
+        <h2>{stage === "finding" ? "Look at the screen" : lesson.sample ? lesson.sample.need : "Get your things ready."}</h2>
         {stage === "setup" ? <>
           <p>{PREVIEW ? "In the full version your camera sees when you look down at your hands. This preview runs without a camera, so hold a button instead." : "With your camera on, the video knows when you look down at your hands, and waits. Your face is checked on this device and never recorded."}</p>
           <div className="row">{PREVIEW ? <button className="solid" onClick={() => begin(false)}>Start</button> : <><button className="solid" onClick={() => begin(true)}>Use my camera</button><button className="plain" onClick={() => begin(false)}>Go without it</button></>}</div>
         </> : <p>Finding your eyes. This takes a few seconds the first time.</p>}
         {note && <p className="error" role="alert">{note}</p>}
       </div>
-      {lesson.sample && <Clip src={file("signs/start.mp4")} className="signer" label="Signer: get one square piece of paper." />}
+      {lesson.sample && <Clip src={file(lesson.sample.needSign)} className="signer" label={"Signer: " + lesson.sample.need} />}
     </section>}
 
     <section className="stage" hidden={stage !== "on" || asking} aria-label="Lesson">
@@ -115,16 +115,16 @@ export function Player({ lesson, onExit }: { lesson: Lesson; onExit(): void }) {
       {phase === "sign" && words && <p className="caption">{step.text}</p>}
       {phase === "yours" && <div className="mine">
         <h2>Your turn</h2><p className="do">{step.text}</p>
-        <p className="how">{cam ? "Take your time. Look up here when you are done." : "Hold the button or the down arrow while you look at your hands. Let go when you look up."}</p>
+        <p className="how">{cam ? "Take your time. Look up here when you are done." : `Hold the button${matchMedia("(pointer: coarse)").matches ? "" : " or the down arrow"} while you look at your hands. Let go when you look up.`}</p>
         <div className="row">{!cam && <button className="solid hold" onPointerDown={() => { held.current = true; }} onPointerUp={() => { held.current = false; }} onPointerLeave={() => { held.current = false; }} onPointerCancel={() => { held.current = false; }} onContextMenu={e => e.preventDefault()}>Hold: I'm looking down</button>}
           <button className={cam ? "solid" : "plain"} onClick={() => go({ do: "next" })}>{turn.step + 1 < n ? "Next step" : "Finish"}</button></div>
       </div>}
-      {phase === "done" && <div className="finish">{lesson.sample ? <Clip src={file("signs/done.mp4")} className="on-blue" label="Signer: you made a paper cup!" /> : null}<div><h2>{lesson.sample ? "You made a paper cup" : "You did it"}</h2><div className="row"><button className="solid" onClick={() => go({ do: "goto", step: 0 })}>Start again</button><button className="plain" onClick={onExit}>Leave</button></div></div></div>}
+      {phase === "done" && <div className="finish">{lesson.sample ? <Clip src={file(lesson.sample.madeSign)} className="on-blue" label={"Signer: " + lesson.sample.madeSigned} /> : null}<div><h2>{lesson.sample ? lesson.sample.made : "You did it"}</h2><div className="row"><button className="solid" onClick={() => go({ do: "goto", step: 0 })}>Start again</button><button className="plain" onClick={onExit}>Leave</button></div></div></div>}
       {live && away && (phase === "sign" || phase === "show") && <p className="waiting">Waiting for you</p>}
       {stuck && <button className="solid unstick" onClick={() => play(phase === "sign" ? signer.current : demo.current)}>Play</button>}
     </section>
 
-    {asking && <Ask steps={lesson.steps} current={turn.step} camera={cam} sample={lesson.sample} onAnswer={take} onClose={() => setAsking(false)} />}
+    {asking && <Ask steps={lesson.steps} current={turn.step} camera={cam} asks={lesson.sample?.asks} onAnswer={take} onClose={() => setAsking(false)} />}
 
     {stage === "on" && !asking && <footer className="controls">
       <nav aria-label="Steps"><ol className="rail">{lesson.steps.map((s, i) => <li key={i}><button onClick={() => go({ do: "goto", step: i })} aria-label={`Step ${i + 1}: ${s.text}`} aria-current={i === turn.step && phase !== "done" ? "step" : undefined} data-past={i < turn.step || phase === "done" || undefined}><i /></button></li>)}</ol></nav>

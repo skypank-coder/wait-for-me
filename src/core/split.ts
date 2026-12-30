@@ -21,4 +21,10 @@ export function split(heard: Heard[], duration: number): Step[] {
   }
   return groups.filter(g => g.text.split(" ").length > 2).map((g, i, all) => ({ text: clean(g.text), sign: "", from: i ? round(g.start) : 0, to: round(Math.max(g.start + 1, all[i + 1]?.start ?? duration)) }));
 }
+export const MAX_STEPS = 14;
+/** Cuts one step in two where the video is now. Returns the same list if that would leave a piece under a second. */
+export function cut<T extends { text: string; from: number; to: number }>(steps: T[], at: number, make: (s: { text: string; from: number; to: number }) => T): T[] {
+  const i = steps.findIndex(s => at >= s.from + 1 && at <= s.to - 1); if (i < 0 || steps.length >= MAX_STEPS) return steps;
+  return [...steps.slice(0, i), { ...steps[i], to: round(at) }, make({ text: "", from: round(at), to: steps[i].to }), ...steps.slice(i + 1)];
+}
 const round = (n: number) => Math.round(n * 100) / 100;

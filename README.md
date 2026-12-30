@@ -23,15 +23,19 @@ Look up for a moment and the next step begins. You never touch the screen. If yo
 
 The answer to a question is always a moment in the video. No language model writes answers. If two steps fit, it asks which one you mean. If none fits, it says so.
 
+## Your own video
+
+Add any how-to of up to 2 minutes: cooking, crafts, repairs. If someone explains it aloud in English, the app finds the steps. If there is no speech, you play it and mark where each step starts, then write what the signer should say. The finished lesson is kept in your browser, with its signed clips, so it still works after a reload.
+
 ## What we measured
 
-- We asked the avatar to sign short lines and had IRIS 5 read them back. Most kept their meaning. Some changed it completely, with a confidence near 1.00: "five hundred dollars" came back as "$400", "triangle" came back as "square". That is why the app compares the words and does not trust the score.
+- We asked the avatar to sign short lines and had IRIS 5 read them back. Most kept their meaning. Some changed it completely, with a confidence near 1.00: "five hundred dollars" came back as "$400", "triangle" came back as "square", and "You planted a bean!" came back as "Do you know how to drive a car?". That is why the app compares the words and does not trust the score.
 - In live tests, "What do I do with the left corner?" was read in several ways, such as "left hand" and "leftover". The app then offered steps to choose from.
 - These tests used Sign-Speak avatars. No Deaf signer has tested the app yet.
 
 ## Privacy
 
-Where you look is worked out on your device with MediaPipe. Those frames are never sent or kept. While you ask a question, your camera video goes to Sign-Speak, whose terms let it use that video to improve its AI. From your own how-to video, only the sound is sent.
+Where you look is worked out on your device with MediaPipe. Those frames are never sent or kept. While you ask a question, your camera video goes to Sign-Speak, whose terms let it use that video to improve its AI. From your own how-to video, only the sound and the words of your steps are sent.
 
 ## Limits
 
@@ -49,4 +53,4 @@ npm run dev
 
 Open http://localhost:5180. `npm test` runs the logic tests.
 
-The paper cup video is an animation we made in code (`tools/paper.html`).
+The two sample videos are animations we made in code (`tools/paper.html` and `tools/bean.html`).

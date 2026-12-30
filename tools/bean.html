@@ -1,0 +1,126 @@
+<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#b9c3ea}canvas{display:block}</style>
+<script type="module">
+import * as T from "/node_modules/three/build/three.module.js";
+const W=1080,R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+R.setPixelRatio(1);R.setSize(W,W);R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;document.body.append(R.domElement);
+const S=new T.Scene();S.background=new T.Color("#b9c3ea");
+const cam=new T.PerspectiveCamera(27,1,.1,60);
+const key=new T.DirectionalLight("#fff",2.6);key.position.set(-3.2,6.5,3.4);key.castShadow=true;key.shadow.mapSize.set(4096,4096);key.shadow.radius=6;key.shadow.bias=-.0004;key.shadow.normalBias=.02;Object.assign(key.shadow.camera,{left:-4,right:4,top:4,bottom:-4});
+const hemi=new T.HemisphereLight("#fff","#8f9bd0",1.5);S.add(key,hemi);
+const M=(color,o={})=>new T.MeshStandardMaterial({color,roughness:.85,...o});
+const add=(g,m,p=S)=>{const x=new T.Mesh(g,m);x.castShadow=x.receiveShadow=true;p.add(x);return x;};
+const table=add(new T.PlaneGeometry(60,60),M("#b9c3ea",{roughness:1}));table.rotation.x=-Math.PI/2;table.castShadow=false;
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const ease=t=>{t=Math.min(1,Math.max(0,t));return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;},cl=(t,a=0,b=1)=>Math.min(1,Math.max(0,(t-a)/(b-a))),mix=(a,b,k)=>a+(b-a)*k;
+
+// pot
+const pot=new T.Group();S.add(pot);
+const prof=[[.02,0],[.62,0],[.66,.03],[.82,1.12],[.93,1.12],[.955,1.15],[.955,1.4],[.93,1.43],[.86,1.43],[.84,1.4],[.8,1.1],[.6,.12],[.02,.12]].map(([x,y])=>new T.Vector2(x,y));
+add(new T.LatheGeometry(prof,96),M("#ffb800",{side:T.DoubleSide,roughness:.6}),pot);
+// soil: a bumpy disc whose height follows the story
+const NR=46,NA=110,sp=[],si=[],bump=[];
+for(let r=0;r<=NR;r++)for(let a=0;a<NA;a++){sp.push(0,0,0);bump.push((rnd()-.5)*.05);}
+for(let r=0;r<NR;r++)for(let a=0;a<NA;a++){const b=(a+1)%NA,i=r*NA;si.push(i+a,i+b,i+NA+a,i+b,i+NA+b,i+NA+a);}
+const sc=new Float32Array(sp.length).fill(1),sg=new T.BufferGeometry();sg.setAttribute("position",new T.Float32BufferAttribute(sp,3));sg.setIndex(si);sg.setAttribute("color",new T.BufferAttribute(sc,3));
+const soilM=M("#6b3f2a",{roughness:1,flatShading:true,side:T.DoubleSide}),groundM=soilM.clone(),soil=add(sg,groundM,pot);groundM.vertexColors=true;
+const dry=new T.Color("#7a4a31"),wet=new T.Color("#40241a");
+// crumbs on top, so the soil reads as soil
+const crumbs=[];for(let i=0;i<120;i++){const a=rnd()*6.283,r=Math.sqrt(rnd())*.76,c=add(new T.IcosahedronGeometry(.018+rnd()*.03,0),soilM,pot);c.userData={x:Math.cos(a)*r,z:Math.sin(a)*r};c.rotation.set(rnd()*6,rnd()*6,0);crumbs.push(c);}
+const HX=.0,HZ=.12;
+function setSoil(level,hole,mound){
+  const y=(x,z)=>{const d=Math.hypot(x-HX,z-HZ);return level-hole*.42*Math.exp(-Math.pow(d/.15,4))+hole*.06*Math.exp(-Math.pow((d-.24)/.07,2))+mound*.09*Math.exp(-Math.pow(d/.3,2));};
+  const p=sg.attributes.position,R1=mix(.6,.835,cl(level,.12,1.3));
+  for(let r=0;r<=NR;r++)for(let a=0;a<NA;a++){const i=r*NA+a,rr=R1*Math.pow(r/NR,.8),A=a/NA*6.2832,x=Math.cos(A)*rr,z=Math.sin(A)*rr;p.setXYZ(i,x,y(x,z)+bump[i]*(r===0?0:1),z);const dk=1-hole*.72*Math.exp(-Math.pow(Math.hypot(x-HX,z-HZ)/.17,4));sc[i*3]=sc[i*3+1]=sc[i*3+2]=dk;}
+  p.needsUpdate=sg.attributes.color.needsUpdate=true;sg.computeVertexNormals();
+  for(const c of crumbs){const k=R1/.835;const hd=Math.hypot(c.userData.x*k-HX,c.userData.z*k-HZ);c.visible=!(hole>.2&&hd<.2);c.position.set(c.userData.x*k,y(c.userData.x*k,c.userData.z*k)+.012,c.userData.z*k);}
+  return y;
+}
+// scoop
+const scoop=new T.Group();S.add(scoop);
+{const steel=M("#e9edff",{metalness:.15,roughness:.35,side:T.DoubleSide});
+ const g=new T.CylinderGeometry(.36,.3,.95,40,1,true,Math.PI*.5,Math.PI);const m=add(g,steel,scoop);m.rotation.z=Math.PI/2;m.rotation.y=0;m.rotation.x=Math.PI/2;
+ const cap=add(new T.CircleGeometry(.36,40,Math.PI,Math.PI),steel,scoop);cap.position.x=.475;cap.rotation.y=Math.PI/2;
+ const h=add(new T.CapsuleGeometry(.085,.75,8,20),M("#2237c6",{roughness:.5}),scoop);h.rotation.z=Math.PI/2;h.position.set(.98,-.1,0);
+ const load=add(new T.SphereGeometry(.32,24,12,0,6.2832,0,Math.PI/2),M("#7a4a31",{roughness:1,flatShading:true}),scoop);load.scale.set(1.35,.55,.95);load.position.y=-.03;scoop.userData.load=load;}
+// falling grains and drops, each on its own fixed arc
+const mk=(n,g,m)=>Array.from({length:n},()=>{const x=add(g,m);x.userData={d:rnd(),a:rnd()*6.283,r:Math.sqrt(rnd()),s:.6+rnd()*.8};return x;});
+const grains=mk(150,new T.IcosahedronGeometry(.045,0),M("#7a4a31",{flatShading:true,roughness:1}));
+const drops=mk(110,new T.SphereGeometry(.026,10,8),M("#4f86ff",{roughness:.15,transparent:true,opacity:.9}));
+const fall=(list,k,from,to,spread,on)=>{for(const g of list){const u=g.userData,q=((k*3.2+u.d)%1);g.visible=on&&k>u.d*.18&&k<1-u.d*.12;if(!g.visible)continue;
+  g.position.set(mix(from.x,to.x,q)+Math.cos(u.a)*u.r*spread*q,mix(from.y,to.y,q*q)+.0,mix(from.z,to.z,q)+Math.sin(u.a)*u.r*spread*q);g.scale.setScalar(u.s);}};
+// a hand with one finger out
+const hand=new T.Group();S.add(hand);
+{const skin=M("#a8673f",{roughness:.65}),cap=(r,l,x,y,z,rx=0,rz=0)=>{const m=add(new T.CapsuleGeometry(r,l,12,28),skin,hand);m.position.set(x,y,z);m.rotation.set(rx,0,rz);return m;};
+ cap(.105,.62,0,.42,0);                                  // pointing finger
+ const nail=add(new T.SphereGeometry(.07,20,14),M("#dba987",{roughness:.4}),hand);nail.scale.set(.85,1.15,.35);nail.position.set(0,.13,.085);
+ for(let i=1;i<4;i++){cap(.108,.2,.2*i,.86-.015*i,.1,0);cap(.1,.16,.2*i,.8,.2,.5);}   // curled fingers
+ cap(.105,.36,-.1,.98,.2,.2,-.75);                      // thumb
+ const palm=add(new T.SphereGeometry(.44,36,24),skin,hand);palm.scale.set(.98,.92,.52);palm.position.set(.29,1.18,-.02);
+ const wrist=add(new T.CapsuleGeometry(.27,1.4,12,32),skin,hand);wrist.scale.z=.78;wrist.position.set(.42,2.1,-.12);wrist.rotation.z=-.12;
+ const cuff=add(new T.CylinderGeometry(.4,.46,1.9,36),M("#2237c6"),hand);cuff.scale.z=.85;cuff.position.set(.58,3.1,-.2);cuff.rotation.z=-.12;}
+// bean
+const bean=new T.Group();S.add(bean);
+{const m=M("#fff3df",{roughness:.35});for(const[x,z,r]of[[-.075,.012,.098],[-.035,-.004,.106],[.035,-.004,.106],[.075,.012,.098]]){const s=add(new T.SphereGeometry(r,28,20),m,bean);s.scale.set(1.12,.8,.9);s.position.set(x,0,z);}
+ const eye=add(new T.SphereGeometry(.032,16,12),M("#6b3f2a"),bean);eye.scale.set(1.3,.6,.5);eye.position.set(0,.045,-.075);}
+// watering can
+const can=new T.Group();S.add(can);
+{const m=M("#2237c6",{roughness:.42,side:T.DoubleSide}),d=M("#17113d",{side:T.DoubleSide});
+ add(new T.CylinderGeometry(.42,.48,.8,56),m,can);const rim=add(new T.TorusGeometry(.42,.03,14,56),m,can);rim.rotation.x=Math.PI/2;rim.position.y=.4;
+ const mouth=add(new T.CircleGeometry(.4,40),d,can);mouth.rotation.x=-Math.PI/2;mouth.position.y=.405;
+ const c=new T.CatmullRomCurve3([[-.4,-.2,0],[-.72,.02,0],[-.98,.36,0],[-1.2,.52,0]].map(p=>new T.Vector3(...p)));add(new T.TubeGeometry(c,40,.07,16),m,can);
+ const rose=add(new T.CylinderGeometry(.19,.08,.17,32),m,can);rose.position.set(-1.25,.57,0);rose.rotation.z=1.0;
+ const f=new T.CatmullRomCurve3([[.36,.36,0],[.78,.5,0],[.92,.12,0],[.46,-.22,0]].map(p=>new T.Vector3(...p)));add(new T.TubeGeometry(f,40,.055,16),m,can);}
+// window: light through panes on the table, and a frame behind
+const win=new T.Group();S.add(win);
+{const w=M("#ffffff",{roughness:.6}),bar=(x,y,a,b)=>{const m=add(new T.BoxGeometry(a,b,.16),w,win);m.position.set(x,y,0);};
+ bar(0,.12,4.3,.24);bar(0,3.7,4.3,.2);bar(-2.05,1.9,.2,3.6);bar(2.05,1.9,.2,3.6);bar(0,1.9,.12,3.6);bar(0,2.1,4.1,.12);
+ const sky=new T.Mesh(new T.PlaneGeometry(4.1,3.6),new T.MeshBasicMaterial({color:"#fff0b8"}));sky.position.set(0,1.9,-.05);win.add(sky);
+ const sun=new T.Mesh(new T.CircleGeometry(.42,48),new T.MeshBasicMaterial({color:"#ffc629"}));sun.position.set(1.15,2.95,-.03);win.add(sun);
+ const wall=new T.Mesh(new T.PlaneGeometry(40,20),M("#b9c3ea",{roughness:1}));wall.position.set(0,8,-.12);win.add(wall);}
+// sprout
+const plant=new T.Group();pot.add(plant);const green=M("#3fae49",{roughness:.55,side:T.DoubleSide});
+const stemPts=[[0,0,0],[.03,.3,.01],[-.02,.62,0],[.02,.95,.02]].map(p=>new T.Vector3(...p));add(new T.TubeGeometry(new T.CatmullRomCurve3(stemPts),40,.034,14),green,plant);
+const leafG=(()=>{const s=new T.Shape();s.moveTo(0,0);s.bezierCurveTo(.08,.24,.36,.3,.62,.04);s.bezierCurveTo(.4,-.24,.1,-.26,0,0);const g=new T.ShapeGeometry(s,24),p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i);p.setZ(i,-.35*x*x+.7*y*y);}g.computeVertexNormals();return g;})();
+const leaves=[[.58,0,1],[.6,Math.PI,1],[.95,.9,.85],[.95,.9+Math.PI,.85]].map(([y,a,s])=>{const g=new T.Group();g.position.set(0,y,0);g.rotation.y=a;const m=add(leafG,green,g);m.rotation.set(-Math.PI/2+(Math.cos(a)>0?.75:-.75),-.35,0);g.userData.s=s;plant.add(g);return g;});
+
+// timeline: where each step starts, and how long its action lasts
+const seg=[3,2.4,1.9,2.6,2.8,4.2],lead=.4,tail=.8;
+window.steps=[];{let t=0;for(const d of seg){steps.push([t,t+lead+d+tail]);t+=lead+d+tail;}window.total=t;}
+const V=(x,y,z)=>new T.Vector3(x,y,z);
+window.draw=t=>{
+  const f=steps.map(([s],i)=>cl((t-s-lead)/seg[i]));
+  // 1 fill
+  const pour=cl(f[0],.22,.9),level=mix(.14,1.24,ease(pour)*.98+.02*pour);
+  const s1=ease(cl(f[0],0,.22))-ease(cl(f[0],.86,1));scoop.visible=s1>0.001&&f[0]<1;
+  scoop.position.set(mix(3.6,.62,s1),mix(2.9,2.35,s1),.05);scoop.rotation.z=.12+.62*ease(cl(f[0],.18,.4))*(1-ease(cl(f[0],.84,.95)));scoop.userData.load.scale.setScalar(1).multiply(V(1.35,.55,.95).multiplyScalar(Math.max(.001,1-cl(f[0],.35,.9))));
+  // 2 hole
+  const push=ease(cl(f[1],.12,.48)),lift=ease(cl(f[1],.62,1)),hole0=cl(push,.55,1);
+  hand.visible=f[1]>0&&f[1]<1;hand.position.set(HX+lift*1.4,mix(2.6,.84,push)+lift*2.6,HZ);hand.rotation.set(0,-.35,0);
+  // 4 cover
+  const cov=cl(f[3],.25,.85),hole=hole0*(1-ease(cov)),mound=ease(cl(f[3],.5,.9))*(1-.6*ease(cl(f[4],.3,.9)));
+  const y=setSoil(level,hole,mound);
+  const s4=ease(cl(f[3],0,.25))-ease(cl(f[3],.84,1));if(f[3]>0&&f[3]<1){scoop.visible=true;scoop.position.set(mix(3.6,.62,s4),mix(2.9,2.25,s4),HZ);scoop.rotation.z=.12+.62*ease(cl(f[3],.16,.36))*(1-ease(cl(f[3],.82,.95)));scoop.userData.load.scale.setScalar(1).multiply(V(1.35,.55,.95).multiplyScalar(Math.max(.001,1-cl(f[3],.3,.85))));}
+  const g1=f[0]>.22&&f[0]<.92,g4=f[3]>.22&&f[3]<.88;
+  fall(grains,g1?cl(f[0],.22,.92):cl(f[3],.22,.88),V(.12,2.02,g4?HZ:.05),V(HX,level,g4?HZ:0),g4?.22:.5,g1||g4);
+  // 3 bean
+  const b=f[2],bd=Math.pow(cl(b,.3,.62),2);bean.visible=b>0&&f[3]<.75;const floor=1.24-.42+.2;
+  bean.position.set(HX,mix(mix(3.1,2.2,ease(cl(b,0,.3))),floor,bd)+(b>.62&&b<.8?Math.sin(cl(b,.62,.8)*Math.PI)*.05:0),HZ);bean.rotation.set(.25*(1-bd),.5+bd*.7,.5*(1-bd));bean.scale.setScalar(1.3);
+  // 5 water
+  const w=f[4],w1=ease(cl(w,0,.24))-ease(cl(w,.84,1));can.visible=w>0&&w<1;can.position.set(mix(4.4,1.55,w1),mix(2.7,2.05,w1),HZ);can.rotation.z=.62*ease(cl(w,.18,.36))*(1-ease(cl(w,.76,.9)));
+  fall(drops,cl(w,.3,.84),V(.32,1.88,HZ),V(HX,level+.03,HZ),.42,w>.3&&w<.84);
+  soilM.color.copy(dry).lerp(wet,ease(cl(w,.34,.9)));groundM.color.copy(soilM.color);
+  // 6 window, then days pass
+  const q=f[5],go=ease(cl(q,0,.34)),grow=cl(q,.46,.96);
+  pot.position.set(0,go>0&&go<1?Math.sin(Math.PI*go)*.35:0,mix(0,-1.5,go));win.position.set(0,0,mix(-9,-3,ease(cl(q,0,.3))));win.visible=q>0;
+  plant.visible=grow>0;plant.position.set(HX,y(HX,HZ)-.03,HZ);const gs=ease(grow);plant.scale.set(mix(.45,1.15,gs),Math.max(.001,1.2*gs),mix(.45,1.15,gs));plant.rotation.y=.25+Math.sin(grow*9)*.05;
+  leaves.forEach((l,i)=>l.scale.setScalar(Math.max(.001,l.userData.s*ease(cl(grow,i<2?.35:.62,i<2?.8:1)))));
+  // quick day and night while it grows
+  const night=q>.4&&q<.98?Math.pow(Math.max(0,Math.sin(cl(q,.4,.98)*Math.PI*4)),2)*.55*Math.sin(cl(q,.4,.98)*Math.PI):0;
+  key.intensity=2.6*(1-night*.75);hemi.intensity=1.5*(1-night*.55);win.children.forEach(c=>{if(c.material.isMeshBasicMaterial){c.userData.c??=c.material.color.clone();c.material.color.copy(c.userData.c).lerp(new T.Color("#17113d"),night*1.4>1?1:night*1.4);}});
+  // camera: high enough to see into the pot, closer for the hole and the bean
+  const near=ease(cl((t-steps[1][0])/.7))-ease(cl((t-steps[4][0])/.8)),up=ease(cl((t-steps[5][0]-lead)/1.4));
+  const a=V(0,5.3,5.9).lerp(V(0,5.2,3.5),near).lerp(V(0,2.9,7.4),up),l=V(0,1.0,0).lerp(V(0,1.22,.05),near).lerp(V(0,1.45,-1.5),up);
+  cam.position.copy(a);cam.lookAt(l);R.render(S,cam);
+};
+draw(0);window.ready=true;
+</script>

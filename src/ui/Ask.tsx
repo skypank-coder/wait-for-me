@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { ask, type Asking, type AskState } from "../core/live.ts";
 import { answer, type Answer } from "../core/words.ts";
-import { file, PREVIEW, RECORDED } from "../core/preview.ts";
-import type { Step } from "../core/lesson.ts";
+import { file, PREVIEW } from "../core/preview.ts";
+import type { Sample, Step } from "../core/lesson.ts";
 import { Clip } from "./Clip.tsx";
 
-const SAMPLES = [["open", "How do I open the cup?"], ["again", "Can you show me that again?"], ["left", "What do I do with the left corner?"]];
 const SAY: Record<AskState, string> = { connecting: "Getting ready to watch you", ready: "Sign your question", signing: "Watching you sign", reading: "Reading your signing" };
 
-export function Ask({ steps, current, camera, sample, onAnswer, onClose }: { steps: Step[]; current: number; camera: MediaStream | null; sample?: boolean; onAnswer(a: Answer): void; onClose(): void }) {
+export function Ask({ steps, current, camera, asks, onAnswer, onClose }: { steps: Step[]; current: number; camera: MediaStream | null; asks?: Sample["asks"]; onAnswer(a: Answer): void; onClose(): void }) {
   const [state, setState] = useState<AskState | "choose" | "heard">(camera ? "connecting" : "choose"), [text, setText] = useState(""), [error, setError] = useState(""), [found, setFound] = useState<Answer | null>(null), [typed, setTyped] = useState("");
   const live = useRef<Asking | null>(null), view = useRef<HTMLVideoElement>(null), stopDraw = useRef(() => {}), alive = useRef(true), title = useRef<HTMLHeadingElement>(null);
 
@@ -23,9 +22,9 @@ export function Ask({ steps, current, camera, sample, onAnswer, onClose }: { ste
     try { const s = camera ?? await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" } }); if (view.current) { view.current.srcObject = s; view.current.play().catch(() => {}); } if (!camera) { const old = stopDraw.current; stopDraw.current = () => { old(); s.getTracks().forEach(t => t.stop()); }; } setState("connecting"); run(s.getVideoTracks()[0]); }
     catch { setError("The camera is off. Allow it in your browser, or pick a sample question."); }
   };
-  const withSample = (name: string) => {
+  const withSample = (name: string, recorded: string) => {
     const v = view.current!; stopDraw.current(); v.srcObject = null; v.src = file(`ask/${name}.mp4`); v.load();
-    if (PREVIEW) { setError(""); setState("signing"); v.onended = () => { setState("reading"); setTimeout(() => alive.current && understand(RECORDED[name]), 900); }; v.play().catch(() => understand(RECORDED[name])); return; }
+    if (PREVIEW) { setError(""); setState("signing"); v.onended = () => { setState("reading"); setTimeout(() => alive.current && understand(recorded), 900); }; v.play().catch(() => understand(recorded)); return; }
     const c = document.createElement("canvas"); c.width = 626; c.height = 512; const g = c.getContext("2d")!; let on = true;
     const draw = () => { if (!on) return; if (v.readyState >= 2) g.drawImage(v, 0, 0); setTimeout(draw, 33); }; draw(); stopDraw.current = () => { on = false; };
     setState("connecting"); v.onended = () => setTimeout(() => live.current?.finish(), 500);
@@ -55,7 +54,7 @@ export function Ask({ steps, current, camera, sample, onAnswer, onClose }: { ste
       {state === "heard" && found?.kind === "unknown" && <><p>We read: {text}</p><p>Pick a step to see, or ask in another way.</p><ol className="pick">{steps.map((s, i) => <li key={i}><button onClick={() => onAnswer({ kind: "step", step: i })}>{s.text}</button></li>)}</ol><div className="row"><button className="solid" onClick={() => { setState("choose"); setFound(null); }}>Ask again</button><button className="plain" onClick={onClose}>Close</button></div></>}
       {state === "choose" && <>
         <div className="row">{!PREVIEW && <button className="solid" onClick={withCamera}>Sign with my camera</button>}<button className="plain" onClick={onClose}>Close</button></div>
-        {sample && <div className="samples"><p>{PREVIEW ? "Let our sample signer ask. This preview shows what IRIS 5 read in a live test. The full version reads you live." : "Don't sign? Let our sample signer ask. IRIS 5 reads it live."}</p>{SAMPLES.map(([n, t]) => <button key={n} onClick={() => withSample(n)}>{t}</button>)}</div>}
+        {asks && <div className="samples"><p>{PREVIEW ? "Let our sample signer ask. This preview shows what IRIS 5 read in a live test. The full version reads you live." : "Don't sign? Let our sample signer ask. IRIS 5 reads it live."}</p>{asks.map(([n, t, r]) => <button key={n} onClick={() => withSample(n, r)}>{t}</button>)}</div>}
         <form onSubmit={e => { e.preventDefault(); if (typed.trim()) understand(typed.trim()); }}><label htmlFor="typed">Or type it</label><div className="row"><input id="typed" value={typed} onChange={e => setTyped(e.target.value)} autoComplete="off" /><button className="plain">Ask</button></div></form>
       </>}
     </div>

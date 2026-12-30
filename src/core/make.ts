@@ -7,11 +7,11 @@ async function wait(kind: string, id: string): Promise<Job> {
   throw new Error("The signing service did not finish. Try again.");
 }
 /** Takes only the sound out of the video, on this device. The picture never leaves the browser. */
-export async function soundOf(file: File): Promise<Blob> {
+export async function soundOf(file: File): Promise<Blob | null> {
   const ctx = new OfflineAudioContext(1, 1, 16000); let a: AudioBuffer;
-  try { a = await ctx.decodeAudioData(await file.arrayBuffer()); } catch { throw new Error("This video has no sound we can read. Use one where someone says the steps aloud."); }
-  if (a.duration > MAX_SECONDS + 1) throw new Error("Use a video of up to 2 minutes.");
-  const n = a.length, mix = new Float32Array(n); for (let c = 0; c < a.numberOfChannels; c++) { const d = a.getChannelData(c); for (let i = 0; i < n; i++) mix[i] += d[i] / a.numberOfChannels; }
+  try { a = await ctx.decodeAudioData(await file.arrayBuffer()); } catch { return null; }
+  if (a.duration < .5) return null;
+  const n = Math.min(a.length, (MAX_SECONDS + 1) * 16000), mix = new Float32Array(n); for (let c = 0; c < a.numberOfChannels; c++) { const d = a.getChannelData(c); for (let i = 0; i < n; i++) mix[i] += d[i] / a.numberOfChannels; }
   const v = new DataView(new ArrayBuffer(44 + n * 2)), str = (o: number, s: string) => [...s].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
   str(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); str(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, n * 2, true);
   for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, mix[i])) * 32767, true);
@@ -19,5 +19,17 @@ export async function soundOf(file: File): Promise<Blob> {
 }
 export const listen = async (wav: Blob) => (await wait("listen", (await call("/api/job?kind=listen", { method: "POST", body: wav })).id)).segments ?? [];
 const post = (kind: string, body: object) => call(`/api/job?kind=${kind}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-export async function signStep(text: string) { const { id } = await post("sign", { text }); const j = await wait("sign", id); return { id, url: j.url! }; }
+export async function signStep(text: string) {
+  const { id } = await post("sign", { text }); await wait("sign", id);
+  // The service's own link dies after an hour, so take the clip itself.
+  const r = await fetch(`/api/job?kind=clip&id=${id}`); if (!r.ok) throw new Error("The signed clip did not load. Try again.");
+  return { id, url: URL.createObjectURL(await r.blob()) };
+}
+/** How long the video is, and whether this browser can play it at all. */
+export const lengthOf = (url: string) => new Promise<number>((ok, no) => {
+  const v = document.createElement("video"), bad = () => no(new Error("This browser can't play that video. Save it as an MP4 and try again.")), t = setTimeout(bad, 15_000);
+  v.preload = "metadata"; v.muted = true; v.onerror = bad;
+  v.onloadedmetadata = () => { clearTimeout(t); if (!v.videoWidth) return bad(); if (Number.isFinite(v.duration)) return ok(v.duration); v.ondurationchange = () => Number.isFinite(v.duration) && ok(v.duration); v.currentTime = 1e7; };
+  v.src = url;
+});
 export async function readBack(clip: string) { const { id } = await post("read", { clip }); return (await wait("read", id)).text ?? ""; }

@@ -1,5 +1,6 @@
-export interface Step { text: string; sign: string; from: number; to: number; check?: string[] }
-export interface Lesson { title: string; video: string; steps: Step[]; sample?: boolean }
+export interface Step { text: string; sign: string; from: number; to: number; check?: string[]; /** what IRIS 5 read back */ read?: string }
+export interface Sample { need: string; needSign: string; made: string; madeSign: string; madeSigned: string; /** clip, the question, and what IRIS 5 returned for it in a live test */ asks: [string, string, string][] }
+export interface Lesson { id?: string; title: string; video: string; steps: Step[]; sample?: Sample }
 
 export type Phase = "sign" | "show" | "yours" | "done";
 export interface Turn { step: number; phase: Phase; /** changes on every replay, so the same clip starts over */ take: number; slow: boolean }
