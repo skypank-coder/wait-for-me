@@ -1,0 +1,77 @@
+<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#e9ecf5}canvas{display:block}</style>
+<script type="module">
+import * as T from "/node_modules/three/build/three.module.js";
+const W=1080,H=1080,R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+R.setPixelRatio(1);R.setSize(W,H);R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;document.body.append(R.domElement);
+const S=new T.Scene();S.background=new T.Color("#b9c3ea");
+const cam=new T.PerspectiveCamera(26,1,.1,50);
+const key=new T.DirectionalLight("#fff",2.5);key.position.set(-2.4,3.4,5);key.castShadow=true;key.shadow.mapSize.set(4096,4096);key.shadow.radius=7;key.shadow.bias=-.0004;Object.assign(key.shadow.camera,{left:-2.4,right:2.4,top:2.4,bottom:-2.4});
+S.add(key,new T.HemisphereLight("#fff","#8f9bd0",1.5));
+const table=new T.Mesh(new T.PlaneGeometry(40,40),new T.MeshStandardMaterial({color:"#b9c3ea",roughness:1}));table.position.z=-.03;table.receiveShadow=true;S.add(table);
+// paper: outside marigold, inside white
+const out=new T.MeshStandardMaterial({color:"#ffb800",roughness:.82,side:T.BackSide}),inn=new T.MeshStandardMaterial({color:"#ffffff",roughness:.88,side:T.FrontSide});
+const h=2/(2+Math.SQRT2),x0=.1716,G=new T.Group();S.add(G);
+// layers as polygons in the flat sheet. 'top' half stays, 'bot' half is mirrored up by fold 1
+const poly={body:[[-x0,0],[x0,0],[1-h,h],[h-1,h]],r:[[x0,0],[1,0],[1-h,h]],l:[[-1,0],[-x0,0],[h-1,h]],flap:[[h-1,h],[1-h,h],[0,1]]};
+const pieces=[];
+function mesh(pts,half,name){
+  // fine grid clipped to the polygon, so the cup can bend when it opens
+  const p=half==="bot"?pts.map(([x,y])=>[x,-y]):pts,sh=new T.Shape(p.map(([x,y])=>new T.Vector2(x,y)));
+  const pos=[],idx=[],N=18;
+  for(let k=1;k<p.length-1;k++){const A=p[0],B=p[k],C=p[k+1],base=pos.length/3,at=(i,j)=>base+i*(i+1)/2+j;
+    for(let i=0;i<=N;i++)for(let j=0;j<=i;j++){const u=i/N,v=j/N;pos.push(A[0]+(B[0]-A[0])*(u-v)+(C[0]-A[0])*v,A[1]+(B[1]-A[1])*(u-v)+(C[1]-A[1])*v,0);}
+    const tri=(x,y,z)=>half==="bot"?idx.push(x,z,y):idx.push(x,y,z);
+    for(let i=0;i<N;i++)for(let j=0;j<=i;j++){tri(at(i,j),at(i+1,j),at(i+1,j+1));if(j<i)tri(at(i,j),at(i+1,j+1),at(i,j+1));}}
+  { // outline, moved by the same folds, so a flap shows against paper of the same colour
+    const lp=[],M=20;p.forEach((q,i)=>{if(name==="body"&&i%2)return;const r=p[(i+1)%p.length];for(let k=0;k<M;k++)for(const t of[k/M,(k+1)/M])lp.push(q[0]+(r[0]-q[0])*t,q[1]+(r[1]-q[1])*t,0);});
+    const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(lp,3));const m=new T.LineSegments(g,new T.LineBasicMaterial({color:"#a86a00"}));m.frustumCulled=false;G.add(m);pieces.push({m,g,rest:lp.slice(),half,name,line:1});}
+  for(const side of[0,1]){const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(pos,3));g.setIndex(idx);const m=new T.Mesh(g,side?inn:out);m.castShadow=m.receiveShadow=true;m.frustumCulled=false;G.add(m);pieces.push({m,g,rest:pos.slice(),half,name,side});}
+}
+for(const half of["top","bot"])for(const k in poly)mesh(poly[k],half,k);
+const V=(x,y,z)=>new T.Vector3(x,y,z);
+const spin=(v,a,b,ang)=>{const d=b.clone().sub(a).normalize();return v.sub(a).applyAxisAngle(d,ang).add(a);};
+const ease=t=>{t=Math.min(1,Math.max(0,t));return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;};
+const e=.006;
+// f: fold amounts 0..1 for the six moves
+function pose(f){
+  for(const p of pieces){
+    const a=p.g.attributes.position;
+    for(let i=0;i<a.count;i++){
+      let v=V(p.rest[i*3],p.rest[i*3+1],0);
+      // 1: bottom half up, around the horizontal middle
+      if(p.half==="bot"){v=spin(v,V(-1,0,e),V(1,0,e),-Math.PI*f[0]*.9985*-1*-1);}
+      const front=p.half==="bot"?1:0;
+      // 2 and 3: side corners across the front
+      if(p.name==="r"){v.z+=0;v=spin(v,V(x0,0,e*3),V(1-h,h,e*3),-Math.PI*f[1]);}
+      if(p.name==="l"){v=spin(v,V(-x0,0,e*4.6),V(h-1,h,e*4.6),Math.PI*f[2]);}
+      // 4: front top flap down, 5: back one down behind
+      if(p.name==="flap"&&front){v=spin(v,V(-1,h,e*7),V(1,h,e*7),Math.PI*f[3]);}
+      if(p.name==="flap"&&!front){v=spin(v,V(-1,h,-e*1.5),V(1,h,-e*1.5),-Math.PI*f[4]);}
+      // 6: open the mouth
+      const o=f[5];
+      if(o>0){const t=Math.max(0,Math.min(1,v.y/h)),w=x0+(1-h-x0)*t,u=Math.max(-1,Math.min(1,v.x/w));
+        const isBack=!front&&(p.name==="body"||p.name==="flap"),s=isBack?-1:1,bow=Math.cos(u*Math.PI/2)*.27*Math.pow(t,.8)*o;
+        v.x*=1-.2*o*t;v.z+=s*bow;}
+      a.setXYZ(i,v.x,v.y,v.z);
+    }
+    a.needsUpdate=true;if(!p.line)p.g.computeVertexNormals();else for(let i=0;i<a.count;i++)a.setZ(i,a.getZ(i)+(p.half==="bot"||p.name==="r"||p.name==="l"?.004:-.004));
+  }
+}
+const seg=[1.5,1.4,1.4,1.3,2.8,2.4],lead=.45,tail=.9;
+window.steps=[];{let t=0;for(const d of seg){steps.push([t,t+lead+d+tail]);t+=lead+d+tail;}window.total=t;}
+window.draw=t=>{
+  const f=[0,0,0,0,0,0];let k=0;
+  for(let i=0;i<6;i++){const[s,en]=steps[i];if(t>=s)k=i;f[i]=(t-s-lead)/seg[i];}
+  const turn=ease(f[4]/.5);
+  const F=[ease(f[0]),ease(f[1]),ease(f[2]),ease(f[3]),ease((f[4]-.55)/.45),ease(f[5])];
+  pose(F);
+  G.rotation.set(0,Math.PI*turn,0);G.position.set(0,0,turn>0&&turn<1?Math.sin(Math.PI*turn)*.55:(turn===1?.03:0));
+  // camera moves in after the first fold and tips over the rim at the end
+  const z=ease(f[0]),o=F[5];G.rotation.x=.8*o;
+  G.position.z+=o*.3;
+  const cy=.46*z-.02-.12*o;cam.position.set(.0,cy-.25,5.7-1.2*z-1.0*ease(f[2])+.25*o);cam.lookAt(0,cy,0);
+  key.position.set(-2.4+1.2*o,3.4-2.2*o,5+1.5*o);
+  R.render(S,cam);
+};
+draw(0);window.ready=true;
+</script>

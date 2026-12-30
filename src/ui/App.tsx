@@ -1,0 +1,40 @@
+import { lazy, Suspense, useEffect, useState } from "react";
+import { cup } from "../core/cup.ts"; import type { Lesson } from "../core/lesson.ts";
+import { Clip } from "./Clip.tsx"; import { Player } from "./Player.tsx";
+const Maker = lazy(() => import("./Maker.tsx").then(m => ({ default: m.Maker })));
+
+export function App() {
+  const [route, setRoute] = useState(location.hash), [own, setOwn] = useState<Lesson | null>(null);
+  useEffect(() => { const f = () => { setRoute(location.hash); scrollTo(0, 0); }; addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
+  const go = (h: string) => { location.hash = h; };
+  if (route === "#cup") return <Player lesson={cup} onExit={() => go("")} />;
+  if (route === "#own" && own) return <Player lesson={own} onExit={() => go("make")} />;
+  if (route === "#make" || route === "#own") return <Suspense fallback={<p className="loading">Opening</p>}><Maker lesson={own} onHome={() => go("")} onStart={l => { setOwn(l); go("own"); }} /></Suspense>;
+  return <Home />;
+}
+
+function Home() {
+  return <main className="home">
+    <section className="hero">
+      <div className="hero-copy">
+        <p className="name">Wait for Me</p>
+        <h1>How-to videos in ASL that wait for your hands</h1>
+        <p className="lede">You can't watch a signer and your own hands at once. So the video takes turns with you. Look down and it waits. Look up and it goes on.</p>
+        <div className="row"><a className="solid big" href="#cup">Make a paper cup</a><a className="plain big" href="#make">Use your own video</a></div>
+      </div>
+      <Clip src="/signs/hello.mp4" className="signer" label="Signer: this video will wait for you." />
+    </section>
+    <section className="turns" aria-label="How it takes turns">
+      <div data-tone="sign"><h2>Blue: watch the signer</h2><p>One step, in ASL. Nothing else on the screen moves.</p></div>
+      <div data-tone="show"><h2>Dark: see it done</h2><p>The signer leaves, and the video shows only that step.</p></div>
+      <div data-tone="yours"><h2>Yellow: your hands</h2><p>The whole screen turns yellow, so you can tell without looking at it. It waits as long as you need.</p></div>
+    </section>
+    <section className="more">
+      <div><h2>Stuck? Ask in ASL</h2><p>Sign your question. IRIS 5 reads it, and the video goes to the moment that answers it. If the answer isn't in the video, it says so.</p></div>
+      <div><h2>Every step is read back</h2><p>When you add your own video, IRIS 5 reads what the signer signed. If a word like "left" or "two" got lost, you see it before anyone learns it wrong.</p></div>
+      <div><h2>What leaves your device</h2><p>Your face is checked on your device and never recorded. Signing goes to Sign-Speak only while you ask a question, and Sign-Speak may use it to improve its AI. From your own video, only the sound is sent.</p></div>
+      <div><h2>Know its limits</h2><p>The signer is a computer-made avatar, and both signing and reading can be wrong. Use this for crafts, cooking and repairs. Don't use it for medical, legal or dangerous work.</p></div>
+    </section>
+    <footer className="foot"><p>Signing by <a href="https://www.sign-speak.com">Sign-Speak</a>. The paper cup video is an animation we made. By using signing you accept Sign-Speak's <a href="https://www.sign-speak.com/legal/customer">terms</a> and <a href="https://www.sign-speak.com/legal/privacy">privacy policy</a>.</p></footer>
+  </main>;
+}
