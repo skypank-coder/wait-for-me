@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ask, type Asking, type AskState } from "../core/live.ts";
 import { answer, type Answer } from "../core/words.ts";
+import { file, PREVIEW, RECORDED } from "../core/preview.ts";
 import type { Step } from "../core/lesson.ts";
 import { Clip } from "./Clip.tsx";
 
@@ -23,7 +24,8 @@ export function Ask({ steps, current, camera, sample, onAnswer, onClose }: { ste
     catch { setError("The camera is off. Allow it in your browser, or pick a sample question."); }
   };
   const withSample = (name: string) => {
-    const v = view.current!; stopDraw.current(); v.srcObject = null; v.src = `/ask/${name}.mp4`; v.load();
+    const v = view.current!; stopDraw.current(); v.srcObject = null; v.src = file(`ask/${name}.mp4`); v.load();
+    if (PREVIEW) { setError(""); setState("signing"); v.onended = () => { setState("reading"); setTimeout(() => alive.current && understand(RECORDED[name]), 900); }; v.play().catch(() => understand(RECORDED[name])); return; }
     const c = document.createElement("canvas"); c.width = 626; c.height = 512; const g = c.getContext("2d")!; let on = true;
     const draw = () => { if (!on) return; if (v.readyState >= 2) g.drawImage(v, 0, 0); setTimeout(draw, 33); }; draw(); stopDraw.current = () => { on = false; };
     setState("connecting"); v.onended = () => setTimeout(() => live.current?.finish(), 500);
@@ -41,19 +43,19 @@ export function Ask({ steps, current, camera, sample, onAnswer, onClose }: { ste
     <div className="ask-view" data-heard={state === "heard" || undefined}>
       <video ref={view} muted playsInline className={camera ? "mirror" : ""} hidden={state === "heard" || state === "choose"} />
       {state === "choose" && <p className="ask-empty">Your question appears here while you sign.</p>}
-      {state === "heard" && (found?.kind === "unknown" ? <Clip src="/signs/unknown.mp4" className="on-blue" label="Signer: I can't find the answer in this video." /> : <p className="ask-read">{text}</p>)}
+      {state === "heard" && (found?.kind === "unknown" ? <Clip src={file("signs/unknown.mp4")} className="on-blue" label="Signer: I can't find the answer in this video." /> : <p className="ask-read">{text}</p>)}
     </div>
     <div className="ask-side">
       <h2 ref={title} tabIndex={-1} aria-live="polite">{state === "heard" ? (found?.kind === "unknown" ? "That isn't in this video" : two ? "Which step do you mean?" : "Here is what we read") : state === "choose" ? "Ask in ASL" : SAY[state]}</h2>
       {busy && <><p className="ask-live" aria-live="polite">{text || (state === "ready" ? "Stop signing when you are done. It will notice." : " ")}</p>
-        <div className="row"><button className="solid" onClick={() => live.current?.finish()} disabled={state === "connecting" || state === "reading"}>I'm done signing</button><button className="plain" onClick={onClose}>Close</button></div></>}
+        <div className="row"><button className="solid" hidden={PREVIEW} onClick={() => live.current?.finish()} disabled={state === "connecting" || state === "reading"}>I'm done signing</button><button className="plain" onClick={onClose}>Close</button></div></>}
       {error && <p className="error" role="alert">{error}</p>}
       {state === "heard" && two && <><ol className="pick two">{two.map(i => <li key={i} value={i + 1}><button onClick={() => onAnswer({ kind: "step", step: i })}>{steps[i].text}</button></li>)}</ol><div className="row"><button className="plain" onClick={() => { setState("choose"); setFound(null); }}>Neither, ask again</button></div></>}
       {state === "heard" && found?.kind !== "unknown" && !two && <><p className="ask-where">{where}</p><div className="row"><button className="solid timed" onClick={() => onAnswer(found!)}>Show me</button><button className="plain" onClick={() => { setState("choose"); setFound(null); }}>That's not it</button></div></>}
       {state === "heard" && found?.kind === "unknown" && <><p>We read: {text}</p><p>Pick a step to see, or ask in another way.</p><ol className="pick">{steps.map((s, i) => <li key={i}><button onClick={() => onAnswer({ kind: "step", step: i })}>{s.text}</button></li>)}</ol><div className="row"><button className="solid" onClick={() => { setState("choose"); setFound(null); }}>Ask again</button><button className="plain" onClick={onClose}>Close</button></div></>}
       {state === "choose" && <>
-        <div className="row"><button className="solid" onClick={withCamera}>Sign with my camera</button><button className="plain" onClick={onClose}>Close</button></div>
-        {sample && <div className="samples"><p>Don't sign? Let our sample signer ask. IRIS 5 reads it live.</p>{SAMPLES.map(([n, t]) => <button key={n} onClick={() => withSample(n)}>{t}</button>)}</div>}
+        <div className="row">{!PREVIEW && <button className="solid" onClick={withCamera}>Sign with my camera</button>}<button className="plain" onClick={onClose}>Close</button></div>
+        {sample && <div className="samples"><p>{PREVIEW ? "Let our sample signer ask. This preview shows what IRIS 5 read in a live test. The full version reads you live." : "Don't sign? Let our sample signer ask. IRIS 5 reads it live."}</p>{SAMPLES.map(([n, t]) => <button key={n} onClick={() => withSample(n)}>{t}</button>)}</div>}
         <form onSubmit={e => { e.preventDefault(); if (typed.trim()) understand(typed.trim()); }}><label htmlFor="typed">Or type it</label><div className="row"><input id="typed" value={typed} onChange={e => setTyped(e.target.value)} autoComplete="off" /><button className="plain">Ask</button></div></form>
       </>}
     </div>

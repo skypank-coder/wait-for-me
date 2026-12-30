@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { Lesson, Step } from "../core/lesson.ts";
-import { listen, readBack, signStep, soundOf } from "../core/make.ts"; import { split } from "../core/split.ts"; import { lostWords } from "../core/words.ts";
+import { listen, readBack, signStep, soundOf } from "../core/make.ts"; import { file as asset } from "../core/preview.ts"; import { split } from "../core/split.ts"; import { lostWords } from "../core/words.ts";
 
 type Row = Step & { key: number; clip?: string; state?: "signing" | "checking" | "ready" | "failed"; read?: string; signed?: string };
 let keys = 0;
@@ -21,7 +21,7 @@ export function Maker({ lesson, onStart, onHome }: { lesson: Lesson | null; onSt
       setRows(steps.slice(0, 14).map(s => ({ ...s, key: keys++ })));
     } catch (e) { setError((e as Error).message); setUrl(""); } finally { setBusy(""); }
   };
-  const trySample = async () => { try { const b = await (await fetch("/lessons/paper-cup/spoken.mp4")).blob(); await open(new File([b], "Paper cup.mp4", { type: "video/mp4" })); } catch { setError("The sample did not load. Check your connection."); } };
+  const trySample = async () => { try { const b = await (await fetch(asset("lessons/paper-cup/spoken.mp4"))).blob(); await open(new File([b], "Paper cup.mp4", { type: "video/mp4" })); } catch { setError("The sample did not load. Check your connection."); } };
   const signOne = async (r: Row) => {
     edit(r.key, { state: "signing", check: undefined });
     try { const c = await signStep(r.text); edit(r.key, { sign: c.url, clip: c.id, signed: r.text, state: "checking" }); const read = await readBack(c.id).catch(() => null); edit(r.key, { state: "ready", read: read ?? undefined, check: read === null ? undefined : lostWords(r.text, read) }); }

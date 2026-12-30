@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { firstTurn, move, type Lesson, type Move, type Turn } from "../core/lesson.ts";
 import { LookGate, type Look } from "../core/look.ts";
+import { file, PREVIEW } from "../core/preview.ts";
 import type { Answer } from "../core/words.ts";
 import { Ask } from "./Ask.tsx"; import { Clip } from "./Clip.tsx"; import { Field, type Tone } from "./Field.tsx";
 
@@ -28,6 +29,7 @@ export function Player({ lesson, onExit }: { lesson: Lesson; onExit(): void }) {
     try {
       const s = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" } });
       setCam(s); const v = eye.current!; v.srcObject = s; await v.play();
+      if (PREVIEW) return;
       const { watchEyes } = await import("../core/eyes.ts");
       const slow = setTimeout(() => setNote("We can't see your face yet. Turn toward the camera and add some light."), 6000);
       watcher.current = await watchEyes(v, onLook, () => { clearTimeout(slow); setNote(""); setStage("on"); });
@@ -99,12 +101,12 @@ export function Player({ lesson, onExit }: { lesson: Lesson; onExit(): void }) {
       <div className="setup-copy">
         <h2>{stage === "finding" ? "Look at the screen" : lesson.sample ? "Get one square piece of paper." : "Get your things ready."}</h2>
         {stage === "setup" ? <>
-          <p>With your camera on, the video knows when you look down at your hands, and waits. Your face is checked on this device and never recorded.</p>
-          <div className="row"><button className="solid" onClick={() => begin(true)}>Use my camera</button><button className="plain" onClick={() => begin(false)}>Go without it</button></div>
+          <p>{PREVIEW ? "In the full version your camera sees when you look down at your hands. This preview runs without a camera, so hold a button instead." : "With your camera on, the video knows when you look down at your hands, and waits. Your face is checked on this device and never recorded."}</p>
+          <div className="row">{PREVIEW ? <button className="solid" onClick={() => begin(false)}>Start</button> : <><button className="solid" onClick={() => begin(true)}>Use my camera</button><button className="plain" onClick={() => begin(false)}>Go without it</button></>}</div>
         </> : <p>Finding your eyes. This takes a few seconds the first time.</p>}
         {note && <p className="error" role="alert">{note}</p>}
       </div>
-      {lesson.sample && <Clip src="/signs/start.mp4" className="signer" label="Signer: get one square piece of paper." />}
+      {lesson.sample && <Clip src={file("signs/start.mp4")} className="signer" label="Signer: get one square piece of paper." />}
     </section>}
 
     <section className="stage" hidden={stage !== "on" || asking} aria-label="Lesson">
@@ -117,7 +119,7 @@ export function Player({ lesson, onExit }: { lesson: Lesson; onExit(): void }) {
         <div className="row">{!cam && <button className="solid hold" onPointerDown={() => { held.current = true; }} onPointerUp={() => { held.current = false; }} onPointerLeave={() => { held.current = false; }} onPointerCancel={() => { held.current = false; }} onContextMenu={e => e.preventDefault()}>Hold: I'm looking down</button>}
           <button className={cam ? "solid" : "plain"} onClick={() => go({ do: "next" })}>{turn.step + 1 < n ? "Next step" : "Finish"}</button></div>
       </div>}
-      {phase === "done" && <div className="finish">{lesson.sample ? <Clip src="/signs/done.mp4" className="on-blue" label="Signer: you made a paper cup!" /> : null}<div><h2>{lesson.sample ? "You made a paper cup" : "You did it"}</h2><div className="row"><button className="solid" onClick={() => go({ do: "goto", step: 0 })}>Start again</button><button className="plain" onClick={onExit}>Leave</button></div></div></div>}
+      {phase === "done" && <div className="finish">{lesson.sample ? <Clip src={file("signs/done.mp4")} className="on-blue" label="Signer: you made a paper cup!" /> : null}<div><h2>{lesson.sample ? "You made a paper cup" : "You did it"}</h2><div className="row"><button className="solid" onClick={() => go({ do: "goto", step: 0 })}>Start again</button><button className="plain" onClick={onExit}>Leave</button></div></div></div>}
       {live && away && (phase === "sign" || phase === "show") && <p className="waiting">Waiting for you</p>}
       {stuck && <button className="solid unstick" onClick={() => play(phase === "sign" ? signer.current : demo.current)}>Play</button>}
     </section>

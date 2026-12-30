@@ -1,5 +1,5 @@
-import type { Lesson } from "./lesson.ts";
-const at = "/lessons/paper-cup/";
+import type { Lesson } from "./lesson.ts"; import { file } from "./preview.ts";
+const at = file("lessons/paper-cup/");
 const T: [string, number, number][] = [
   ["Fold the bottom corner to the top. It looks like a triangle.", 0, 2.8],
   ["Take the right corner. Fold it to the left side.", 2.95, 5.55],

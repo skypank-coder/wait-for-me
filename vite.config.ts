@@ -20,4 +20,4 @@ const api = (): Plugin => ({
 // MediaPipe's runtime ships in its npm package; serve it ourselves.
 const wasm = (): Plugin => ({ name: "mediapipe-wasm", buildStart() { const from = "node_modules/@mediapipe/tasks-vision/wasm", to = "public/mediapipe"; fs.mkdirSync(to, { recursive: true }); for (const f of fs.readdirSync(from)) if (/^vision_wasm_internal\./.test(f)) fs.copyFileSync(path.join(from, f), path.join(to, f)); } });
 
-export default defineConfig(({ mode }) => { Object.assign(process.env, loadEnv(mode, ".", "SIGN_SPEAK")); return { plugins: [react(), wasm(), api()], server: { port: 5180, strictPort: true, watch: { ignored: ["**/lab/**"] } } }; });
+export default defineConfig(({ mode }) => { Object.assign(process.env, loadEnv(mode, ".", "SIGN_SPEAK")); return { base: mode === "artifact" ? "./" : "/", plugins: [react(), wasm(), api()], server: { port: 5180, strictPort: true, watch: { ignored: ["**/lab/**"] } } }; });

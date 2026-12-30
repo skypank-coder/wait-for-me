@@ -5,3 +5,4 @@ dist/
 lab/
 public/mediapipe/
 .vercel/
+dist-preview/

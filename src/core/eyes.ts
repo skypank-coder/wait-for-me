@@ -1,9 +1,9 @@
 import { FaceLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
 import { classify, median, type FacePose, type Look } from "./look.ts";
 
-const MODEL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+const MODEL = import.meta.env.BASE_URL + "face_landmarker.task";
 let loading: Promise<FaceLandmarker> | null = null;
-const load = () => loading ??= FilesetResolver.forVisionTasks("/mediapipe").then(f => FaceLandmarker.createFromOptions(f, { baseOptions: { modelAssetPath: MODEL, delegate: "GPU" }, runningMode: "VIDEO", numFaces: 1, outputFaceBlendshapes: true })).catch(e => { loading = null; throw e; });
+const load = () => loading ??= FilesetResolver.forVisionTasks(import.meta.env.BASE_URL + "mediapipe").then(f => FaceLandmarker.createFromOptions(f, { baseOptions: { modelAssetPath: MODEL, delegate: "GPU" }, runningMode: "VIDEO", numFaces: 1, outputFaceBlendshapes: true })).catch(e => { loading = null; throw e; });
 
 /** Watches where the learner is looking. Runs on this device; no frame is kept or sent. */
 export async function watchEyes(video: HTMLVideoElement, onLook: (look: Look, now: number) => void, onReady: () => void) {

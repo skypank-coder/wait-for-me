@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { cup } from "../core/cup.ts"; import type { Lesson } from "../core/lesson.ts";
+import { file, PREVIEW } from "../core/preview.ts";
 import { Clip } from "./Clip.tsx"; import { Player } from "./Player.tsx";
 const Maker = lazy(() => import("./Maker.tsx").then(m => ({ default: m.Maker })));
 
@@ -9,7 +10,7 @@ export function App() {
   const go = (h: string) => { location.hash = h; };
   if (route === "#cup") return <Player lesson={cup} onExit={() => go("")} />;
   if (route === "#own" && own) return <Player lesson={own} onExit={() => go("make")} />;
-  if (route === "#make" || route === "#own") return <Suspense fallback={<p className="loading">Opening</p>}><Maker lesson={own} onHome={() => go("")} onStart={l => { setOwn(l); go("own"); }} /></Suspense>;
+  if (!PREVIEW && (route === "#make" || route === "#own")) return <Suspense fallback={<p className="loading">Opening</p>}><Maker lesson={own} onHome={() => go("")} onStart={l => { setOwn(l); go("own"); }} /></Suspense>;
   return <Home />;
 }
 
@@ -20,9 +21,10 @@ function Home() {
         <p className="name">Wait for Me</p>
         <h1>How-to videos in ASL that wait for your hands</h1>
         <p className="lede">You can't watch a signer and your own hands at once. So the video takes turns with you. Look down and it waits. Look up and it goes on.</p>
-        <div className="row"><a className="solid big" href="#cup">Make a paper cup</a><a className="plain big" href="#make">Use your own video</a></div>
+        <div className="row"><a className="solid big" href="#cup">Make a paper cup</a>{!PREVIEW && <a className="plain big" href="#make">Use your own video</a>}</div>
+        {PREVIEW && <p className="preview-note">This is a preview for feedback. The camera, live signing and adding your own video work only in the full version.</p>}
       </div>
-      <Clip src="/signs/hello.mp4" className="signer" label="Signer: this video will wait for you." />
+      <Clip src={file("signs/hello.mp4")} className="signer" label="Signer: this video will wait for you." />
     </section>
     <section className="turns" aria-label="How it takes turns">
       <div data-tone="sign"><h2>Blue: watch the signer</h2><p>One step, in ASL. Nothing else on the screen moves.</p></div>
