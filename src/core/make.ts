@@ -1,7 +1,8 @@
 import type { Heard } from "./split.ts"; import { phrasings } from "./phrase.ts"; import { lostWords } from "./words.ts";
 export const MAX_SECONDS = 120;
 type Job = { status: string; text: string | null; url: string | null; segments?: Heard[] };
-const call = async (url: string, init?: RequestInit) => { const r = await fetch(url, init), j = await r.json().catch(() => ({ error: "The server did not answer." })); if (!r.ok) throw new Error(j.error); return j; };
+const net = (): never => { throw new Error("We can't reach the server. Check your connection and try again."); };
+const call = async (url: string, init?: RequestInit) => { const r = await fetch(url, init).catch(net), j = await r.json().catch(() => ({ error: "The server did not answer." })); if (!r.ok) throw new Error(j.error); return j; };
 async function wait(kind: string, id: string): Promise<Job> {
   for (let i = 0; i < 90; i++) { const j: Job = await call(`/api/job?kind=${kind}&id=${id}`); if (j.status === "completed") return j; if (j.status === "failed" || j.status === "canceled") break; await new Promise(r => setTimeout(r, 1500)); }
   throw new Error("The signing service did not finish. Try again.");
@@ -22,7 +23,7 @@ const post = (kind: string, body: object) => call(`/api/job?kind=${kind}`, { met
 async function signStep(text: string) {
   const { id } = await post("sign", { text }); await wait("sign", id);
   // The service's own link dies after an hour, so take the clip itself.
-  const r = await fetch(`/api/job?kind=clip&id=${id}`); if (!r.ok) throw new Error("The signed clip did not load. Try again.");
+  const r = await fetch(`/api/job?kind=clip&id=${id}`).catch(net); if (!r.ok) throw new Error("The signed clip did not load. Try again.");
   return { id, url: URL.createObjectURL(await r.blob()) };
 }
 /** How long the video is, and whether this browser can play it at all. */

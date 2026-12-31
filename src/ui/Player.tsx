@@ -11,7 +11,7 @@ export function Player({ lesson, onExit }: { lesson: Lesson; onExit(): void }) {
   const n = lesson.steps.length;
   const [turn, go] = useReducer((t: Turn, m: Move) => move(t, m, n), firstTurn);
   const [stage, setStage] = useState<Stage>("setup"), [cam, setCam] = useState<MediaStream | null>(null), [note, setNote] = useState("");
-  const [away, setAway] = useState(false), [lift, setLift] = useState(0), [asking, setAsking] = useState(false), [words, setWords] = useState(true), [stuck, setStuck] = useState(false), [paused, setPaused] = useState(false), [pace, setPaceNow] = useState<Pace>(savedPace), [shape, setShape] = useState(1);
+  const [away, setAway] = useState(false), [lift, setLift] = useState(0), [asking, setAsking] = useState(false), [words, setWords] = useState(true), [stuck, setStuck] = useState(false), [paused, setPaused] = useState(false), [pace, setPaceNow] = useState<Pace>(savedPace), [shape, setShape] = useState(1), [noSign, setNoSign] = useState(false), [noShow, setNoShow] = useState(false);
   const signer = useRef<HTMLVideoElement>(null), demo = useRef<HTMLVideoElement>(null), eye = useRef<HTMLVideoElement>(null), gate = useRef(new LookGate()), watcher = useRef<{ stop(): void; recentre(): void; learn(): void } | null>(null), held = useRef(false), begun = useRef(""), glance = useRef(false);
   const now = useRef({ turn, asking, stage, paused }); now.current = { turn, asking, stage, paused };
   const step = lesson.steps[turn.step], { phase } = turn, live = stage === "on" && !asking, run = live && !away && !paused, speed = PACES[pace];
@@ -146,8 +146,8 @@ export function Player({ lesson, onExit }: { lesson: Lesson; onExit(): void }) {
     </section>}
 
     <section className="stage" hidden={stage !== "on" || asking} aria-label="Lesson">
-      <video ref={signer} key={"s" + turn.step} src={step.sign} className="signer" muted playsInline preload="auto" hidden={phase !== "sign"} aria-label={"Signer: " + step.text} />
-      <div className="paper" style={{ "--ar": shape } as CSSProperties} hidden={phase !== "show" && phase !== "yours"}><video ref={demo} onLoadedMetadata={e => { const v = e.currentTarget; if (v.videoWidth) setShape(v.videoWidth / v.videoHeight); }} src={lesson.video} muted playsInline preload="auto" aria-label={"Video: " + step.text} /></div>
+      <video ref={signer} key={"s" + turn.step} src={step.sign} onError={() => setNoSign(true)} onLoadStart={() => setNoSign(false)} className="signer" muted playsInline preload="auto" hidden={phase !== "sign"} aria-label={"Signer: " + step.text} />
+      <div className="paper" style={{ "--ar": shape } as CSSProperties} hidden={phase !== "show" && phase !== "yours"}><video ref={demo} onError={() => setNoShow(true)} onLoadStart={() => setNoShow(false)} onLoadedMetadata={e => { const v = e.currentTarget; if (v.videoWidth) setShape(v.videoWidth / v.videoHeight); }} src={lesson.video} muted playsInline preload="auto" aria-label={"Video: " + step.text} /></div>
       {(phase === "sign" || phase === "show") && (words || lost) && <p className="caption">{step.text}{lost && phase === "sign" && <small>Read this step. The signing may have lost: {lost.join(", ")}.</small>}</p>}
       {phase === "yours" && <div className="mine">
         <h2>Your turn</h2><p className="do">{step.text}</p>
@@ -158,6 +158,7 @@ export function Player({ lesson, onExit }: { lesson: Lesson; onExit(): void }) {
       {phase === "done" && <div className="finish">{lesson.sample ? <Clip src={file(lesson.sample.madeSign)} className="on-blue" label={"Signer: " + lesson.sample.madeSigned} /> : null}<div><h2>{lesson.sample ? lesson.sample.made : "You did it"}</h2><div className="row"><button className="solid" onClick={() => go({ do: "goto", step: 0 })}>Start again</button><button className="plain" onClick={onExit}>More lessons</button></div></div></div>}
       {live && away && (phase === "sign" || phase === "show") && <p className="waiting">Waiting for you</p>}
       {paused && !away && <p className="waiting">Paused</p>}
+      {(phase === "sign" ? noSign : phase !== "done" && noShow) && <div className="missing" role="alert"><p>{phase === "sign" ? "The signing for this step did not load. You can read the step, or try again." : "The video did not load. Check your connection."}</p><div className="row"><button className="solid" onClick={() => { if (noSign) signer.current?.load(); if (noShow) demo.current?.load(); go({ do: "again" }); }}>Try again</button>{phase === "sign" && <button className="plain" onClick={() => go({ do: "signed" })}>Go on without it</button>}</div></div>}
       {stuck && <button className="solid unstick" onClick={() => play(phase === "sign" ? signer.current : demo.current)}>Play</button>}
     </section>
 

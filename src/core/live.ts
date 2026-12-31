@@ -52,7 +52,7 @@ export function ask(track: MediaStreamTrack, on: { state(s: AskState): void; tex
       if (res.status !== 201) throw new Error("The signing service is busy. Try again in a moment.");
       callUrl = new URL(res.headers.get("Location")!, API).href; const sdp = await res.text(); if (over) return;
       await pc.setRemoteDescription({ type: "answer", sdp }); trickle();
-    })().catch(e => end(e));
+    })().catch(e => end(e instanceof TypeError ? new Error("We can't reach the signing service. Check your connection, or type your question.") : e));
   });
   return { finish: () => finish(), cancel: () => cancel(), result };
 }

@@ -40,7 +40,10 @@ export function Ask({ steps, current, camera, asks, onAnswer, onClose }: { steps
   const two = found?.kind === "step" && found.or !== undefined ? [found.step, found.or].sort((a, b) => a - b) : null;
   const where = found?.kind === "step" ? `Step ${found.step + 1}: ${steps[found.step].text}` : found?.kind === "again" ? "Showing this step again" : found?.kind === "slow" ? "Showing this step slowly" : found?.kind === "next" ? "Going to the next step" : found?.kind === "back" ? "Going back one step" : "";
 
-  return <section className="ask" aria-label="Ask a question">
+  // A new answer starts at the top, also on a phone where this panel scrolls
+  const box = useRef<HTMLElement>(null); useEffect(() => { box.current?.scrollTo(0, 0); }, [state]);
+
+  return <section ref={box} className="ask" aria-label="Ask a question">
     <div className="ask-view" data-heard={state === "heard" || undefined}>
       <video ref={view} muted playsInline className={camera ? "mirror" : ""} hidden={state === "heard" || state === "choose"} />
       {state === "choose" && <p className="ask-empty">Your question appears here while you sign.</p>}

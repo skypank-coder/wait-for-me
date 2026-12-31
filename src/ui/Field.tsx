@@ -5,7 +5,7 @@ const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** The whole screen is a sheet of paper. Its colour says whose turn it is, so you can catch it while looking down. */
 export function Field({ tone, next, lift = 0 }: { tone: Tone; next?: Tone; lift?: number }) {
   const [base, setBase] = useState(tone), [over, setOver] = useState<Tone | null>(null), el = useRef<HTMLDivElement>(null), p = useRef(0);
-  const set = (v: number) => { p.current = v; el.current?.style.setProperty("--p", v.toFixed(4)); };
+  const set = (v: number) => { p.current = v; const s = el.current?.style; s?.setProperty("--p", v.toFixed(4)); s?.setProperty("visibility", v > 0 ? "visible" : "hidden"); };
   useEffect(() => { if (tone === base && !over) set(lift * .46); }, [lift, tone, base, over]);
   useEffect(() => {
     if (tone === base) return;
@@ -16,5 +16,5 @@ export function Field({ tone, next, lift = 0 }: { tone: Tone; next?: Tone; lift?
     requestAnimationFrame(step); const guard = setTimeout(end, ms + 150);
     return () => { clearTimeout(guard); end(); };
   }, [tone]);
-  return <div className="field" data-tone={base} aria-hidden="true"><div ref={el} className="sheet"><i data-tone={over ?? next ?? base} /><b /></div></div>;
+  return <div className="field" data-tone={base} aria-hidden="true"><div ref={el} className="sheet" style={{ visibility: "hidden" }}><i data-tone={over ?? next ?? base} /><b /></div></div>;
 }
