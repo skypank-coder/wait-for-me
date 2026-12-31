@@ -7,3 +7,7 @@ public/mediapipe/
 .vercel/
 dist-preview/
 SUBMIT.md
+
+.vercel
+.env*
+wait-for-me-demo.mp4

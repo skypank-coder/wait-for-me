@@ -1,0 +1,12 @@
+.env
+.env.*
+.git
+node_modules
+dist
+dist-preview
+lab
+tools
+SUBMIT.md
+FILMING.md
+public/mediapipe
+wait-for-me-demo.mp4
