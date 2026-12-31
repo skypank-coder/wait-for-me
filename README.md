@@ -14,7 +14,7 @@ While it waits, the action repeats slowly, so you can check it and copy it. Keep
 
 If you look away while the signer is signing, it stops and starts that step again when you are back.
 
-Lessons play slower than real time at first. The Speed button changes that, your choice is remembered, and Pause or the space bar holds everything still.
+Lessons play slower than real time at first: the signer at half speed, the action at three quarters. The built-in signing clips have extra in-between frames, so slow signing stays smooth. The Speed button changes that, your choice is remembered, and Pause or the space bar holds everything still.
 
 ## How it uses Sign-Speak
 
