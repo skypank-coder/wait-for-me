@@ -37,7 +37,8 @@ Add any how-to of up to 2 minutes: cooking, crafts, repairs. If someone explains
 - Wording matters. As two sentences, "Loosen the bolts. Then lift the bike." came back as "Leon Bools then raised his bicycle." As one sentence, it came back right in two of three tries. "Take the bottom corner and fold it up to the top" survived where "Fold the bottom corner to the top" came back as "Pancakes are top-notch." So the app tries these wordings by itself (`src/core/phrase.ts`).
 - On our spoken paper cup video, that took the steps that read back right from 3 of 6 to 4 of 6. The other two each miss one word. The learner sees a note on those steps to read the words.
 - In live tests, "What do I do with the left corner?" was read in several ways, such as "left hand" and "leftover". The app then offered steps to choose from.
-- These tests used Sign-Speak avatars. No Deaf signer has tested the app yet.
+- We ran the eye check on a looped stock clip of one real person. It stayed steady for 20 seconds while he looked at the screen, talked and laughed, noticed when he looked down, and went on after he looked back up. One face is a small test.
+- The signing tests used Sign-Speak avatars. No Deaf signer has tested the app yet.
 
 ## Privacy
 
