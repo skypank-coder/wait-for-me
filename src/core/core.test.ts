@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { firstTurn, move, type Move } from "./lesson.ts";
-import { classify, LookGate, type Look } from "./look.ts";
+import { classify, LINE, lineFor, LookGate, type Look } from "./look.ts";
+import { phrasings } from "./phrase.ts";
 import { answer, lostWords } from "./words.ts";
 import { cut, split } from "./split.ts";
 import { nextPace, PACES, slower, type Pace } from "./pace.ts";
@@ -26,6 +27,24 @@ describe("looking", () => {
   it("ignores a blink", () => { const g = new LookGate(); g.arm(0); let t = run(g, "screen", 0, 1000); run(g, "hands", t, 200); expect(g.away).toBe(false); });
   it("counts leaving the camera as away", () => { const g = new LookGate(); g.arm(0); run(g, "gone", 0, 900); expect(g.away).toBe(true); });
   it("measures against each person's own resting face", () => { const b = { eyesDown: .3, nose: .55 }; expect(classify({ eyesDown: .35, nose: .56 }, b)).toBe("screen"); expect(classify({ eyesDown: .7, nose: .62 }, b)).toBe("hands"); expect(classify(null, b)).toBe("gone"); });
+});
+
+describe("looking, for each person", () => {
+  it("fits the line to a small look down, and never above the usual one", () => { expect(lineFor([.3, .32, .31])).toBeCloseTo(.186); expect(lineFor([.9, 1, 1.1])).toBe(LINE); expect(lineFor([])).toBe(LINE); expect(lineFor([.2])).toBe(.18); });
+  it("does not go on by itself after a long pause", () => { const g = new LookGate(); g.arm(0); for (let t = 0; t < 2000; t += 33) g.feed("hands", t); for (let t = 2000; t < 3000; t += 33) g.feed("screen", t); const was = g.progress; g.hold(60000); g.feed("screen", 60033); expect(g.progress - was).toBeLessThan(.05); });
+});
+
+describe("saying it another way", () => {
+  it.each([
+    ["Fold the bottom corner to the top.", "Take the bottom corner and fold it up to the top."],
+    ["Chop two onions and fry them in oil.", "Take two onions and chop them, then fry them in oil."],
+    ["Fold the front flap down.", "Take the front flap and fold it down."],
+    ["Loosen the bolts. Then lift the bike.", "Take the bolts and loosen them, then take the bike and lift it."],
+    ["Add three eggs. Mix them.", "Add three eggs, then mix them."],
+    ["Turn the paper over.", "Turn the paper over."],
+  ])("%s", (said, first) => expect(phrasings(said)[0]).toBe(first));
+  it("always keeps the writer's own words as a choice, within the limit", () => { for (const s of ["Fold the bottom corner to the top.", "Is it hot?", "Mix", "x".repeat(200), "Add 2.5 cups of flour. Stir."]) { const p = phrasings(s); expect(p).toContain(s); expect(p.length).toBeLessThanOrEqual(3); p.forEach(x => expect(x.length).toBeLessThanOrEqual(200)); } });
+  it("never drops a word that matters", () => { for (const s of ["Fold the left corner to the right side. Do not press it.", "Cut two carrots in half, then wash the knife."]) for (const p of phrasings(s)) expect(lostWords(s, p)).toEqual([]); });
 });
 
 describe("questions", () => {

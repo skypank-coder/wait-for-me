@@ -1,4 +1,4 @@
-export interface Step { text: string; sign: string; from: number; to: number; check?: string[]; /** what IRIS 5 read back */ read?: string }
+export interface Step { text: string; sign: string; from: number; to: number; check?: string[]; /** what IRIS 5 read back */ read?: string; /** the wording the signer used, when it differs from the text */ say?: string }
 export interface Sample { need: string; needSign: string; made: string; madeSign: string; madeSigned: string; /** clip, the question, and what IRIS 5 returned for it in a live test */ asks: [string, string, string][] }
 export interface Lesson { id?: string; title: string; video: string; steps: Step[]; sample?: Sample }
 

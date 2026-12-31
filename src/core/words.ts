@@ -1,7 +1,7 @@
 import type { Step } from "./lesson.ts";
 
-const STOP = new Set("a an the i it its is are was be am to of in on at and or so do does did can could you your me my we us this that these there here what which where how why when who with for from then now have has had will would should go get got take make please just into up".split(" "));
-const SAME: Record<string, string> = { flip: "turn", over: "turn", rotate: "turn", crease: "fold", bend: "fold", tip: "corner", point: "corner", edge: "side", layer: "flap", squeeze: "open", push: "open", spread: "open", glass: "cup" };
+const STOP = new Set("a an the i it its is are was be am to of in on at and or so do does did can could you your me my we us this that these there here what which where how why when who with for from then now have has had will would should go get got take make please just into up them him her".split(" "));
+const SAME: Record<string, string> = { flip: "turn", over: "turn", rotate: "turn", crease: "fold", bend: "fold", tip: "corner", point: "corner", edge: "side", layer: "flap", squeeze: "open", push: "open", spread: "open", glass: "cup", place: "put", bicycle: "bike" };
 export const stem = (w: string) => { const s = w.replace(/(ing|ed|es|s)$/, m => (w.length - m.length >= 3 ? "" : m)); return SAME[s] ?? SAME[w] ?? s; };
 export const words = (t: string) => (t.toLowerCase().replace(/[’']/g, "'").match(/[a-z']+|\d+/g) ?? []).filter(w => !STOP.has(w)).map(stem);
 

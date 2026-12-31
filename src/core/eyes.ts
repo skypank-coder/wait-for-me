@@ -1,5 +1,5 @@
 import { FaceLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
-import { classify, median, type FacePose, type Look } from "./look.ts";
+import { classify, FIRST_LINE, lean, lineFor, median, type FacePose, type Look } from "./look.ts";
 
 const MODEL = import.meta.env.BASE_URL + "face_landmarker.task";
 let loading: Promise<FaceLandmarker> | null = null;
@@ -7,7 +7,7 @@ const load = () => loading ??= FilesetResolver.forVisionTasks(import.meta.env.BA
 
 /** Watches where the learner is looking. Runs on this device; no frame is kept or sent. */
 export async function watchEyes(video: HTMLVideoElement, onLook: (look: Look, now: number) => void, onReady: () => void) {
-  const face = await load(); let stop = false, frame = -1, base: FacePose | null = null, first: FacePose[] = [], lastSeen = 0;
+  const face = await load(); let stop = false, frame = -1, base: FacePose | null = null, first: FacePose[] = [], lastSeen = 0, line = FIRST_LINE, leans: number[] = [];
   const tick = () => {
     if (stop) return;
     if (video.readyState >= 2 && video.currentTime !== frame) {
@@ -19,11 +19,11 @@ export async function watchEyes(video: HTMLVideoElement, onLook: (look: Look, no
         lastSeen = now;
       }
       if (!base) { if (pose) first.push(pose); if (first.length >= 18) { base = median(first); onReady(); } }
-      else onLook(!pose && now - lastSeen < 250 ? "screen" : classify(pose, base), now);
+      else { const l = !pose && now - lastSeen < 250 ? "screen" : classify(pose, base, line); if (pose && l === "hands" && leans.length < 200) leans.push(lean(pose, base)); onLook(l, now); }
     }
     // A timer, because animation frames stop when the tab is covered.
     setTimeout(tick, 40);
   };
   tick();
-  return { stop: () => { stop = true; }, recentre: () => { base = null; first = []; } };
+  return { stop: () => { stop = true; }, recentre: () => { base = null; first = []; }, /** fits the line to how far this person just looked down */ learn: () => { line = lineFor(leans); leans = []; } };
 }

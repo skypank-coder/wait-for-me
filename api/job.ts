@@ -11,20 +11,20 @@ export const POST = handle(async req => {
     const j = await ss(PATH.listen, { model: "asr.1", language: "en", input: { data: wav.toString("base64"), mime_type: "audio/wav" } });
     return json({ id: j.id });
   }
-  const body = await req.json().catch(() => ({})) as { text?: unknown; clip?: unknown };
+  const body = await req.json().catch(() => ({})) as { text?: unknown; clip?: unknown; second?: unknown };
   if (kind === "sign") {
-    allow(req, kind, 40);
+    allow(req, kind, 60);
     const text = String(body.text ?? "").trim().slice(0, 200);
     if (text.length < 2) throw new Refuse(400, "Write what the signer should say.");
     const j = await ss(PATH.sign, { model: "slg.3.md", input: { text }, avatar: "v2-subject-2", background: "solid", background_color: "#2337C6" });
     return json({ id: j.id });
   }
-  allow(req, kind, 40);
+  allow(req, kind, 100);
   const clip = String(body.clip ?? "");
   if (!/^[\w-]{4,80}$/.test(clip)) throw new Refuse(400, "Unknown clip.");
   const made = await ss(`${PATH.sign}/${clip}`);
   if (!made.output?.url) throw new Refuse(409, "That clip is not ready yet.");
-  const j = await ss(PATH.read, { model: "iris.5.view", input: { url: made.output.url } });
+  const j = await ss(PATH.read, { model: body.second ? "iris.5.gaze" : "iris.5.view", input: { url: made.output.url } });
   return json({ id: j.id });
 });
 

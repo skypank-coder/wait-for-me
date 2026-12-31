@@ -2,7 +2,7 @@ import type { Step } from "./lesson.ts";
 export interface Heard { start: number; end: number; text: string }
 
 const CUE = /^(and )?(now|next|then|after that|first|second|third|finally|last|lastly|step \w+)\b/i;
-const FILLER = /^(okay|ok|so|um|uh|alright|all right|well|and|and then|now|then|next|finally|lastly)[,.]?\s+/i;
+const FILLER = /^(okay|ok|so|um|uh|alright|all right|well|and|and then|now|then|next|finally|lastly|(?:first|second|third|last)(?=,))[,.]?\s+/i;
 const clean = (t: string) => { let s = t.trim().replace(/\s+/g, " "); for (let i = 0; i < 3; i++) s = s.replace(FILLER, ""); s = s[0]?.toUpperCase() + s.slice(1); return /[.!?]$/.test(s) ? s : s + "."; };
 
 /** Splits what was said in a how-to into steps. A new step starts at a cue word, or after a pause that follows a full sentence. */

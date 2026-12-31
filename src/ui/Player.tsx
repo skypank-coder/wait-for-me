@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from "react";
 import { firstTurn, move, type Lesson, type Move, type Turn } from "../core/lesson.ts";
 import { LookGate, type Look } from "../core/look.ts";
 import { file, PREVIEW } from "../core/preview.ts";
@@ -6,19 +6,23 @@ import { BEAT, nextPace, PACES, savedPace, savePace, slower, type Pace } from ".
 import type { Answer } from "../core/words.ts";
 import { Ask } from "./Ask.tsx"; import { Clip } from "./Clip.tsx"; import { Field, type Tone } from "./Field.tsx";
 
-type Stage = "setup" | "finding" | "on";
+type Stage = "setup" | "finding" | "try" | "on";
 export function Player({ lesson, onExit }: { lesson: Lesson; onExit(): void }) {
   const n = lesson.steps.length;
   const [turn, go] = useReducer((t: Turn, m: Move) => move(t, m, n), firstTurn);
   const [stage, setStage] = useState<Stage>("setup"), [cam, setCam] = useState<MediaStream | null>(null), [note, setNote] = useState("");
-  const [away, setAway] = useState(false), [lift, setLift] = useState(0), [asking, setAsking] = useState(false), [words, setWords] = useState(true), [stuck, setStuck] = useState(false), [paused, setPaused] = useState(false), [pace, setPaceNow] = useState<Pace>(savedPace);
-  const signer = useRef<HTMLVideoElement>(null), demo = useRef<HTMLVideoElement>(null), eye = useRef<HTMLVideoElement>(null), gate = useRef(new LookGate()), watcher = useRef<{ stop(): void; recentre(): void } | null>(null), held = useRef(false), begun = useRef(""), glance = useRef(false);
-  const now = useRef({ turn, asking, stage }); now.current = { turn, asking, stage };
+  const [away, setAway] = useState(false), [lift, setLift] = useState(0), [asking, setAsking] = useState(false), [words, setWords] = useState(true), [stuck, setStuck] = useState(false), [paused, setPaused] = useState(false), [pace, setPaceNow] = useState<Pace>(savedPace), [shape, setShape] = useState(1);
+  const signer = useRef<HTMLVideoElement>(null), demo = useRef<HTMLVideoElement>(null), eye = useRef<HTMLVideoElement>(null), gate = useRef(new LookGate()), watcher = useRef<{ stop(): void; recentre(): void; learn(): void } | null>(null), held = useRef(false), begun = useRef(""), glance = useRef(false);
+  const now = useRef({ turn, asking, stage, paused }); now.current = { turn, asking, stage, paused };
   const step = lesson.steps[turn.step], { phase } = turn, live = stage === "on" && !asking, run = live && !away && !paused, speed = PACES[pace];
   const setPace = (p: Pace) => { setPaceNow(p); savePace(p); };
 
   const onLook = useCallback((l: Look, t: number) => {
-    const g = gate.current.feed(l, t), { turn, asking, stage } = now.current;
+    const { turn, asking, stage, paused } = now.current;
+    if (paused || document.hidden) { gate.current.hold(t); return; }
+    const g = gate.current.feed(l, t);
+    // One practice look: it shows how this works, and tells us how far this person looks down
+    if (stage === "try") { setAway(g.away); if (g.worked && !g.away) { watcher.current?.learn(); setNote(""); setStage("on"); } return; }
     if (stage !== "on" || asking) return;
     setAway(g.away);
     if (turn.phase === "yours") { setLift(g.progress); if (g.progress >= 1) { g.arm(t); go({ do: "next" }); } }
@@ -34,13 +38,16 @@ export function Player({ lesson, onExit }: { lesson: Lesson; onExit(): void }) {
       if (PREVIEW) return;
       const { watchEyes } = await import("../core/eyes.ts");
       const slow = setTimeout(() => setNote("We can't see your face yet. Turn toward the camera and add some light."), 6000);
-      watcher.current = await watchEyes(v, onLook, () => { clearTimeout(slow); setNote(""); setStage("on"); });
+      const w = await watchEyes(v, onLook, () => { clearTimeout(slow); if (now.current.stage !== "finding") return; setNote(""); gate.current.arm(performance.now()); setStage("try"); }); if (!here.current) { w.stop(); return; } watcher.current = w;
+      // The camera can be unplugged, or taken by another app
+      s.getVideoTracks()[0].onended = () => { watcher.current?.stop(); watcher.current = null; held.current = false; setCam(null); setAway(false); };
+
     } catch (e) {
       const denied = (e as Error).name === "NotAllowedError"; setStage("setup");
       setNote(denied ? "The camera is blocked. Allow it in your browser, or go without it." : "The camera did not start. You can go without it.");
     }
   };
-  useEffect(() => () => watcher.current?.stop(), []);
+  const here = useRef(true); useEffect(() => { here.current = true; return () => { here.current = false; watcher.current?.stop(); }; }, []);
   useEffect(() => () => cam?.getTracks().forEach(t => t.stop()), [cam]);
 
   // Without a camera, holding the down arrow stands in for looking down.
@@ -49,10 +56,20 @@ export function Player({ lesson, onExit }: { lesson: Lesson; onExit(): void }) {
     const t = setInterval(() => onLook(held.current ? "hands" : "screen", performance.now()), 40); return () => clearInterval(t);
   }, [cam, stage, onLook]);
 
+  useEffect(() => { if (stage !== "try") return; const t = setTimeout(() => setNote("We can't tell yet. Bend your head toward your hands a little more, or skip this."), 9000); return () => clearTimeout(t); }, [stage]);
+  // Your hands are busy, so the screen must not go to sleep. And a lesson must not run on in a hidden tab.
+  useEffect(() => {
+    if (stage !== "on") return; let lock: WakeLockSentinel | null = null, over = false;
+    const awake = () => navigator.wakeLock?.request("screen").then(l => { if (over) l.release(); else lock = l; }).catch(() => {});
+    const seen = () => { if (document.hidden) { if (now.current.turn.phase !== "done") setPaused(true); } else awake(); };
+    awake(); document.addEventListener("visibilitychange", seen); return () => { over = true; lock?.release().catch(() => {}); document.removeEventListener("visibilitychange", seen); };
+  }, [stage]);
+
   useEffect(() => { gate.current.arm(performance.now()); setLift(0); }, [turn.take, phase, asking]);
 
   const play = (v: HTMLVideoElement | null) => v?.play().then(() => setStuck(false)).catch(e => { if (e.name === "NotAllowedError") setStuck(true); });
   useEffect(() => setPaused(false), [turn.take, phase, asking]);
+  useEffect(() => { if (paused) setAway(false); }, [paused]);
   // A new speed applies at once, without starting the clip again
   useEffect(() => { if (signer.current) signer.current.playbackRate = speed.sign; if (demo.current) demo.current.playbackRate = speed.show; }, [speed, phase, turn.step]);
   // The signer's turn: a still moment, the signing, and another still moment before it leaves
@@ -103,7 +120,8 @@ export function Player({ lesson, onExit }: { lesson: Lesson; onExit(): void }) {
   const skip = () => { const p = now.current.turn.phase; go({ do: p === "sign" ? "signed" : p === "show" ? "shown" : "next" }); };
 
   const take = (a: Answer) => { setAsking(false); if (a.kind === "step") go({ do: "goto", step: a.step }); else if (a.kind === "slow") { setPace(slower(pace)); go({ do: "again" }); } else if (a.kind !== "unknown") go({ do: a.kind }); };
-  const tone: Tone = stage !== "on" ? "sign" : asking ? "ask" : phase;
+  const lost = step.check?.length ? step.check : null;
+  const tone: Tone = stage === "try" && away ? "yours" : stage !== "on" ? "sign" : asking ? "ask" : phase;
   const status = useMemo(() => asking ? "" : phase === "sign" ? `Step ${turn.step + 1} of ${n}. ${step.text}` : phase === "show" ? "Now watch it done." : phase === "yours" ? "Your turn." : "Finished.", [phase, turn.take, asking]);
 
   return <main className="player" data-phase={tone} data-away={(live && away) || undefined}>
@@ -117,27 +135,27 @@ export function Player({ lesson, onExit }: { lesson: Lesson; onExit(): void }) {
 
     {stage !== "on" && <section className="setup">
       <div className="setup-copy">
-        <h2>{stage === "finding" ? "Look at the screen" : lesson.sample ? lesson.sample.need : "Get your things ready."}</h2>
+        <h2 aria-live="polite">{stage === "finding" ? "Look at the screen" : stage === "try" ? away ? "It sees you. Now look up." : "Look down at your hands" : lesson.sample ? lesson.sample.need : "Get your things ready."}</h2>
         {stage === "setup" ? <>
           <p>{PREVIEW ? "In the full version your camera sees when you look down at your hands. This preview runs without a camera, so hold a button instead." : "With your camera on, the video knows when you look down at your hands, and waits. Your face is checked on this device and never recorded."}</p>
           <div className="row">{PREVIEW ? <button className="solid" onClick={() => begin(false)}>Start</button> : <><button className="solid" onClick={() => begin(true)}>Use my camera</button><button className="plain" onClick={() => begin(false)}>Go without it</button></>}</div>
-        </> : <p>Finding your eyes. This takes a few seconds the first time.</p>}
+        </> : stage === "try" ? <><p>{away ? "Yellow means it is waiting for you." : "Try it once. The screen turns yellow when it sees you look down."}</p><div className="row"><button className="plain" onClick={() => { setNote(""); setAway(false); setStage("on"); }}>Skip this</button></div></> : <p>Finding your eyes. This takes a few seconds the first time.</p>}
         {note && <p className="error" role="alert">{note}</p>}
       </div>
-      {lesson.sample && <Clip loop src={file(lesson.sample.needSign)} className="signer" label={"Signer: " + lesson.sample.need} />}
+      {stage === "try" ? !away && <Clip loop src={file("signs/look.mp4")} className="signer" label="Signer: Look down at your hands." /> : lesson.sample && <Clip loop src={file(lesson.sample.needSign)} className="signer" label={"Signer: " + lesson.sample.need} />}
     </section>}
 
     <section className="stage" hidden={stage !== "on" || asking} aria-label="Lesson">
       <video ref={signer} key={"s" + turn.step} src={step.sign} className="signer" muted playsInline preload="auto" hidden={phase !== "sign"} aria-label={"Signer: " + step.text} />
-      <div className="paper" hidden={phase !== "show" && phase !== "yours"}><video ref={demo} src={lesson.video} muted playsInline preload="auto" aria-label={"Video: " + step.text} /></div>
-      {(phase === "sign" || phase === "show") && words && <p className="caption">{step.text}</p>}
+      <div className="paper" style={{ "--ar": shape } as CSSProperties} hidden={phase !== "show" && phase !== "yours"}><video ref={demo} onLoadedMetadata={e => { const v = e.currentTarget; if (v.videoWidth) setShape(v.videoWidth / v.videoHeight); }} src={lesson.video} muted playsInline preload="auto" aria-label={"Video: " + step.text} /></div>
+      {(phase === "sign" || phase === "show") && (words || lost) && <p className="caption">{step.text}{lost && phase === "sign" && <small>Read this step. The signing may have lost: {lost.join(", ")}.</small>}</p>}
       {phase === "yours" && <div className="mine">
         <h2>Your turn</h2><p className="do">{step.text}</p>
         <p className="how">{cam ? "Take your time. Look down and it waits. Keep looking up until the corner folds over, and the next step starts." : `Copy it as many times as you like, then press Done. Or hold the other button${matchMedia("(pointer: coarse)").matches ? "" : " or the down arrow"} while you look at your hands, and let go when you look up.`}</p>
         <div className="row"><button className="solid" onClick={() => go({ do: "next" })}>{turn.step + 1 < n ? "Done, next step" : "Done, finish"}</button>
           {!cam && <button className="plain hold" onPointerDown={() => { held.current = true; }} onPointerUp={() => { held.current = false; }} onPointerLeave={() => { held.current = false; }} onPointerCancel={() => { held.current = false; }} onContextMenu={e => e.preventDefault()}>Hold: I'm looking down</button>}</div>
       </div>}
-      {phase === "done" && <div className="finish">{lesson.sample ? <Clip src={file(lesson.sample.madeSign)} className="on-blue" label={"Signer: " + lesson.sample.madeSigned} /> : null}<div><h2>{lesson.sample ? lesson.sample.made : "You did it"}</h2><div className="row"><button className="solid" onClick={() => go({ do: "goto", step: 0 })}>Start again</button><button className="plain" onClick={onExit}>Leave</button></div></div></div>}
+      {phase === "done" && <div className="finish">{lesson.sample ? <Clip src={file(lesson.sample.madeSign)} className="on-blue" label={"Signer: " + lesson.sample.madeSigned} /> : null}<div><h2>{lesson.sample ? lesson.sample.made : "You did it"}</h2><div className="row"><button className="solid" onClick={() => go({ do: "goto", step: 0 })}>Start again</button><button className="plain" onClick={onExit}>More lessons</button></div></div></div>}
       {live && away && (phase === "sign" || phase === "show") && <p className="waiting">Waiting for you</p>}
       {paused && !away && <p className="waiting">Paused</p>}
       {stuck && <button className="solid unstick" onClick={() => play(phase === "sign" ? signer.current : demo.current)}>Play</button>}

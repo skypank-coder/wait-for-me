@@ -9,6 +9,9 @@ export class LookGate {
   /** Call when a new turn starts, so an earlier look down does not count for it. */
   arm(now: number) { this.worked = false; this.progress = 0; this.awayAt = this.backAt = now; this.last = now; }
 
+  /** Nothing counts while the lesson is paused, or while another tab is in front. */
+  hold(now: number) { this.last = this.since = this.backAt = this.awayAt = now; }
+
   feed(look: Look, now: number) {
     const l = look === "screen" ? "screen" : "hands";
     if (l !== this.raw) { this.raw = l; this.since = now; }
@@ -26,10 +29,11 @@ export class LookGate {
 
 export interface FacePose { eyesDown: number; nose: number }
 /** How far the face points down, compared with how this person looks at this screen. */
-export function classify(p: FacePose | null, base: FacePose): Look {
-  if (!p) return "gone";
-  return (p.eyesDown - base.eyesDown) + 3.2 * (p.nose - base.nose) > 0.34 ? "hands" : "screen";
-}
+export const lean = (p: FacePose, base: FacePose) => (p.eyesDown - base.eyesDown) + 3.2 * (p.nose - base.nose);
+export const LINE = .34, FIRST_LINE = .24;
+export function classify(p: FacePose | null, base: FacePose, line = LINE): Look { return !p ? "gone" : lean(p, base) > line ? "hands" : "screen"; }
+/** People look down by different amounts. After one practice look, the line sits a bit past halfway to theirs. */
+export function lineFor(leans: number[]): number { if (!leans.length) return LINE; const m = [...leans].sort((a, b) => a - b)[leans.length >> 1]; return Math.max(.18, Math.min(LINE, m * .6)); }
 export function median(poses: FacePose[]): FacePose {
   const mid = (k: keyof FacePose) => poses.map(p => p[k]).sort((a, b) => a - b)[poses.length >> 1] ?? 0;
   return { eyesDown: mid("eyesDown"), nose: mid("nose") };
