@@ -2,6 +2,10 @@
 
 How-to videos in ASL that wait for your hands.
 
+Try it: https://wait-for-me-peach.vercel.app
+
+Watch the demo (1:56): https://youtu.be/xLCAvyjPfaY
+
 A hearing person can listen to a how-to while looking at their hands. A Deaf person who uses ASL can't watch a signer, watch the demonstration and fold the paper at the same time. All three need the same pair of eyes.
 
 Wait for Me takes turns instead:
