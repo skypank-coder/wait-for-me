@@ -32,13 +32,15 @@ export function Ask({ steps, current, camera, asks, onAnswer, onClose }: { steps
   };
   useEffect(() => { alive.current = true; title.current?.focus(); if (camera) withCamera(); return () => { alive.current = false; live.current?.cancel(); stopDraw.current(); }; }, []);
 
+  // On the window: the focused field goes away when a question is sent
+  useEffect(() => { const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; addEventListener("keydown", esc); return () => removeEventListener("keydown", esc); }, [onClose]);
   // A clear answer opens by itself, so a learner with busy hands need not press anything.
   useEffect(() => { if (state !== "heard" || !found || found.kind === "unknown" || (found.kind === "step" && found.or !== undefined)) return; const t = setTimeout(() => onAnswer(found), 3600); return () => clearTimeout(t); }, [state, found]);
   const busy = state !== "choose" && state !== "heard";
   const two = found?.kind === "step" && found.or !== undefined ? [found.step, found.or].sort((a, b) => a - b) : null;
   const where = found?.kind === "step" ? `Step ${found.step + 1}: ${steps[found.step].text}` : found?.kind === "again" ? "Showing this step again" : found?.kind === "slow" ? "Showing this step slowly" : found?.kind === "next" ? "Going to the next step" : found?.kind === "back" ? "Going back one step" : "";
 
-  return <section className="ask" aria-label="Ask a question" onKeyDown={e => e.key === "Escape" && onClose()}>
+  return <section className="ask" aria-label="Ask a question">
     <div className="ask-view" data-heard={state === "heard" || undefined}>
       <video ref={view} muted playsInline className={camera ? "mirror" : ""} hidden={state === "heard" || state === "choose"} />
       {state === "choose" && <p className="ask-empty">Your question appears here while you sign.</p>}
@@ -55,7 +57,7 @@ export function Ask({ steps, current, camera, asks, onAnswer, onClose }: { steps
       {state === "choose" && <>
         <div className="row">{!PREVIEW && <button className="solid" onClick={withCamera}>Sign with my camera</button>}<button className="plain" onClick={onClose}>Close</button></div>
         {asks && <div className="samples"><p>{PREVIEW ? "Let our sample signer ask. This preview shows what IRIS 5 read in a live test. The full version reads you live." : "Don't sign? Let our sample signer ask. IRIS 5 reads it live."}</p>{asks.map(([n, t, r]) => <button key={n} onClick={() => withSample(n, r)}>{t}</button>)}</div>}
-        <form onSubmit={e => { e.preventDefault(); if (typed.trim()) understand(typed.trim()); }}><label htmlFor="typed">Or type it</label><div className="row"><input id="typed" value={typed} onChange={e => setTyped(e.target.value)} autoComplete="off" /><button className="plain">Ask</button></div></form>
+        <form onSubmit={e => { e.preventDefault(); if (typed.trim()) understand(typed.trim()); }}><label htmlFor="typed">Or type it</label><div className="row"><input id="typed" maxLength={200} value={typed} onChange={e => setTyped(e.target.value)} autoComplete="off" /><button className="plain">Ask</button></div></form>
       </>}
     </div>
   </section>;

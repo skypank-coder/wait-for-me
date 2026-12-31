@@ -9,12 +9,12 @@ const steps = await p.evaluate("steps"), total = await p.evaluate("total");
 const shot = t => p.evaluate(t => { draw(t); return document.querySelector("canvas").toDataURL("image/jpeg", .95).split(",")[1]; }, t);
 fs.mkdirSync(`lab/out/${name}-frames`, { recursive: true });
 if (process.argv.includes("--sheet")) {
-  const ts = steps.flatMap(([a, z]) => [a + (z - a) * .4, z - .05]); let i = 0;
+  const ts = steps.flatMap(([a, z]) => [a + 1.2, a + (z - a) * .5]); let i = 0;
   for (const t of ts) fs.writeFileSync(`lab/out/${name}-frames/${String(i++).padStart(2, "0")}.jpg`, Buffer.from(await shot(t), "base64"));
   execFileSync("ffmpeg", ["-v", "error", "-y", "-i", `lab/out/${name}-frames/%02d.jpg`, "-vf", "scale=360:-1,tile=4x3", "-frames:v", "1", "lab/out/sheet.png"]);
 } else {
-  const ff = spawn("ffmpeg", ["-v", "error", "-y", "-f", "image2pipe", "-framerate", "30", "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "19", "-preset", "slow", "-g", "15", "-movflags", "+faststart", `public/lessons/${out}/demo.mp4`], { stdio: ["pipe", "inherit", "inherit"] });
-  for (let f = 0; f < total * 30; f++) if (!ff.stdin.write(Buffer.from(await shot(f / 30), "base64"))) await new Promise(r => ff.stdin.once("drain", r));
+  const ff = spawn("ffmpeg", ["-v", "error", "-y", "-f", "image2pipe", "-framerate", "40", "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "19", "-preset", "slow", "-g", "20", "-movflags", "+faststart", `public/lessons/${out}/demo.mp4`], { stdio: ["pipe", "inherit", "inherit"] });
+  for (let f = 0; f < total * 40; f++) if (!ff.stdin.write(Buffer.from(await shot(f / 40), "base64"))) await new Promise(r => ff.stdin.once("drain", r));
   ff.stdin.end(); await new Promise(r => ff.on("close", r));
 }
 console.log(JSON.stringify(steps.map(s => s.map(x => +x.toFixed(2)))), total); await b.close(); await srv.close(); process.exit(0);

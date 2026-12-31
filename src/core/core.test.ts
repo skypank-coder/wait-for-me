@@ -3,6 +3,7 @@ import { firstTurn, move, type Move } from "./lesson.ts";
 import { classify, LookGate, type Look } from "./look.ts";
 import { answer, lostWords } from "./words.ts";
 import { cut, split } from "./split.ts";
+import { nextPace, PACES, slower, type Pace } from "./pace.ts";
 
 const cup = ["Fold the bottom corner up to the top corner.", "Take the right corner. Fold it to the left side.", "Take the left corner. Fold it to the right side.", "Fold the front flap down.", "Turn the paper over. Fold the flap down.", "Now open the cup."].map(text => ({ text }));
 
@@ -20,7 +21,7 @@ describe("turns", () => {
 describe("looking", () => {
   const run = (g: LookGate, look: Look, from: number, ms: number) => { for (let t = from; t <= from + ms; t += 33) g.feed(look, t); return from + ms + 1; };
   it("does not go on until you have looked down and back up", () => { const g = new LookGate(); g.arm(0); run(g, "screen", 0, 6000); expect(g.progress).toBe(0); });
-  it("goes on when you stay looking up", () => { const g = new LookGate(); g.arm(0); let t = run(g, "hands", 0, 3000); expect(g.away).toBe(true); run(g, "screen", t, 2200); expect(g.progress).toBe(1); });
+  it("goes on when you stay looking up", () => { const g = new LookGate(); g.arm(0); let t = run(g, "hands", 0, 3000); expect(g.away).toBe(true); t = run(g, "screen", t, 4000); expect(g.progress).toBeLessThan(1); run(g, "screen", t, 1700); expect(g.progress).toBe(1); });
   it("treats a quick glance as checking the picture", () => { const g = new LookGate(); g.arm(0); let t = run(g, "hands", 0, 3000); t = run(g, "screen", t, 1000); expect(g.progress).toBeGreaterThan(0); expect(g.progress).toBeLessThan(1); run(g, "hands", t, 800); expect(g.progress).toBe(0); });
   it("ignores a blink", () => { const g = new LookGate(); g.arm(0); let t = run(g, "screen", 0, 1000); run(g, "hands", t, 200); expect(g.away).toBe(false); });
   it("counts leaving the camera as away", () => { const g = new LookGate(); g.arm(0); run(g, "gone", 0, 900); expect(g.away).toBe(true); });
@@ -40,6 +41,10 @@ describe("read-back", () => {
   it("passes a good reading", () => expect(lostWords("Fold the front flap down.", "Fold the front flap down.")).toEqual([]));
   it("catches a wrong shape", () => expect(lostWords("Fold the paper in half to make a triangle.", "Fold the paper in half to make a square.")).toEqual(["triangle"]));
   it("catches a wrong amount and side", () => expect(lostWords("Add 2 cups on the left.", "Add 3 cups on the right.")).toEqual(["2", "left"]));
+});
+
+describe("pace", () => {
+  it("goes round all speeds, and slower never speeds up", () => { let p: Pace = "easy"; const seen: Pace[] = [p]; for (let i = 0; i < 3; i++) seen.push(p = nextPace(p)); expect(seen).toEqual(["easy", "slow", "full", "easy"]); for (const k of Object.keys(PACES) as Pace[]) expect(PACES[slower(k)].sign).toBeLessThanOrEqual(PACES[k].sign); });
 });
 
 describe("splitting", () => {

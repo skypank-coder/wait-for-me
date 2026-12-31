@@ -10,7 +10,9 @@ Wait for Me takes turns instead:
 2. **Dark.** The video shows only that step.
 3. **Yellow.** Your turn. The whole screen changes colour, so you notice it while looking down. It waits as long as you need.
 
-Look up for a moment and the next step begins. You never touch the screen. If you look away while the signer is signing, it stops and starts that step again when you are back.
+While it waits, the action repeats slowly, so you can check it and copy it. Keep looking up for about five seconds and the next step begins. You never touch the screen. If you look away while the signer is signing, it stops and starts that step again when you are back.
+
+Lessons play slower than real time at first. The Speed button changes that, your choice is remembered, and Pause or the space bar holds everything still.
 
 ## How it uses Sign-Speak
 

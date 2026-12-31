@@ -57,7 +57,16 @@ function pose(f){
     a.needsUpdate=true;if(!p.line)p.g.computeVertexNormals();else for(let i=0;i<a.count;i++)a.setZ(i,a.getZ(i)+(p.half==="bot"||p.name==="r"||p.name==="l"?.004:-.004));
   }
 }
-const seg=[1.5,1.4,1.4,1.3,2.8,2.4],lead=.45,tail=.9;
+// arrows: which corner moves, and where it lands. They show before the fold and fade as it starts.
+const blue=new T.MeshBasicMaterial({color:"#2237c6",transparent:true,depthTest:false,side:T.DoubleSide}),arrows=[];
+const arrow=(a,b,bend)=>{const g=new T.Group(),A=V(a[0],a[1],0),B=V(b[0],b[1],0),n=V(-(B.y-A.y),B.x-A.x,0).multiplyScalar(bend),c=new T.QuadraticBezierCurve3(A,A.clone().add(B).multiplyScalar(.5).add(n),B),P=60,pos=[],ix=[];
+  for(let i=0;i<=P;i++){const p=c.getPoint(i/P*.93),t=c.getTangent(i/P*.93),w=.02;pos.push(p.x-t.y*w,p.y+t.x*w,0,p.x+t.y*w,p.y-t.x*w,0);if(i<P)ix.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);}
+  const lg=new T.BufferGeometry();lg.setAttribute("position",new T.Float32BufferAttribute(pos,3));lg.setIndex(ix);const line=new T.Mesh(lg,blue);
+  const e=c.getPoint(1),d=c.getTangent(.97),q=(k,s)=>[e.x-d.x*k-d.y*s,e.y-d.y*k+d.x*s,0],hg=new T.BufferGeometry();hg.setAttribute("position",new T.Float32BufferAttribute([...q(0,0),...q(.13,.075),...q(.13,-.075)],3));const head=new T.Mesh(hg,blue);
+  const dot=new T.Mesh(new T.RingGeometry(.045,.07,40),blue);dot.position.copy(A);for(const m of[line,head,dot]){m.renderOrder=9;g.add(m);}g.position.z=.05;g.visible=false;g.userData={lg,head,n:ix.length};S.add(g);arrows.push(g);};
+const land=spin(V(1,0,0),V(x0,0,0),V(1-h,h,0),Math.PI);
+arrow([0,-.96],[0,.9],.22);arrow([.95,.03],[land.x,land.y],.3);arrow([-.95,.03],[-land.x,land.y],-.3);arrow([0,.95],[0,2*h-.93],-.35);arrow([.62,-.12],[-.62,-.12],-.22);
+const seg=[2.6,2.6,2.6,2.4,5.2,3.4],lead=1.5,tail=1.3;
 window.steps=[];{let t=0;for(const d of seg){steps.push([t,t+lead+d+tail]);t+=lead+d+tail;}window.total=t;}
 window.draw=t=>{
   const f=[0,0,0,0,0,0];let k=0;
@@ -71,6 +80,7 @@ window.draw=t=>{
   G.position.z+=o*.3;
   const cy=.46*z-.02-.12*o;cam.position.set(.0,cy-.25,5.7-1.2*z-1.0*ease(f[2])+.25*o);cam.lookAt(0,cy,0);
   key.position.set(-2.4+1.2*o,3.4-2.2*o,5+1.5*o);
+  arrows.forEach((g,i)=>{const u=t-steps[i][0],on=Math.min(1,Math.max(0,(u-.15)/.8)),off=1-Math.min(1,Math.max(0,(u-lead-.25)/.4));g.visible=k===i&&on>0&&off>0;if(g.visible){blue.opacity=off;g.userData.lg.setDrawRange(0,Math.floor(on*60)*6);g.userData.head.visible=on===1;}});
   R.render(S,cam);
 };
 draw(0);window.ready=true;

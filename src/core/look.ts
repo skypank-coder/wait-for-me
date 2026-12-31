@@ -2,7 +2,7 @@ export type Look = "screen" | "hands" | "gone";
 
 /** Turns jittery per-frame guesses into two calm facts: are you away, and have you come back to go on? */
 export class LookGate {
-  static AWAY_MS = 400; static BACK_MS = 200; static WORK_MS = 700; static REST_MS = 250; static HOLD_MS = 1500;
+  static AWAY_MS = 400; static BACK_MS = 200; static WORK_MS = 700; static REST_MS = 250; /** long enough to look up and check the picture without being sent on */ static HOLD_MS = 5000;
   away = false; worked = false; progress = 0;
   private raw: Look = "screen"; private since = 0; private awayAt = 0; private last = 0; private backAt = 0;
 

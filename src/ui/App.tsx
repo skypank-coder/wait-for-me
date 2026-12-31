@@ -30,7 +30,7 @@ function Home({ onEdit }: { onEdit(id: string): void }) {
         <div className="row"><a className="solid big" href="#cup">Make a paper cup</a><a className="solid big" href="#bean">Plant a bean</a>{!PREVIEW && <a className="plain big" href="#make">Use your own video</a>}</div>
         {PREVIEW && <p className="preview-note">This is a preview for feedback. The camera, live signing and adding your own video work only in the full version.</p>}
       </div>
-      <Clip src={file("signs/hello.mp4")} className="signer" label="Signer: this video will wait for you." />
+      <Clip loop src={file("signs/hello.mp4")} className="signer" label="Signer: this video will wait for you." />
     </section>
     {mine.length > 0 && <section className="mine-list"><h2>Your lessons</h2><p>Kept in this browser only.</p><ul>{mine.map(l => <li key={l.id}><a href={"#own/" + l.id}>{l.title}</a><span>{l.steps} {l.steps === 1 ? "step" : "steps"}</span><button onClick={() => onEdit(l.id)}>Change it</button><button onClick={() => { if (sure !== l.id) { setSure(l.id); return; } forget(l.id).then(() => setMine(m => m.filter(x => x.id !== l.id))); }}>{sure === l.id ? "Press again to delete" : "Delete"}</button></li>)}</ul></section>}
     <section className="turns" aria-label="How it takes turns">
