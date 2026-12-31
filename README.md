@@ -51,19 +51,7 @@ You can [try it with our spoken paper cup video](https://wait-for-me-peach.verce
 
 Computer signing can go wrong, and a hearing person who makes a lesson would never know. So IRIS 5 reads every new clip back.
 
-```mermaid
-flowchart LR
-  A[Words of a step] --> B[Sign it]
-  B --> C[IRIS 5 reads it back]
-  C --> D{Any words lost?}
-  D -- No --> E[Keep the clip]
-  D -- Yes --> F[Ask a second reader]
-  F --> G{Still lost?}
-  G -- No --> E
-  G -- Yes --> H[Sign it in other wordings]
-  H --> I[Keep the best clip]
-  I --> J[If a word is still lost, tell the learner to read the step]
-```
+<p align="center"><img src="docs/check.webp" alt="A step is signed, then IRIS 5 reads it back. If every word is there, the clip is kept. If a word got lost, a second reader checks, then other wordings are tried and the best clip is kept. If a word is still lost, the learner is told to read the step." width="100%"></p>
 
 ## How it uses Sign-Speak
 
@@ -74,24 +62,9 @@ flowchart LR
 | `POST /sign/translations`, IRIS 5 View and Gaze | Reads every generated step back. If words got lost, the step is signed again in another wording and the best clip is kept | [`src/core/make.ts`](src/core/make.ts), [`src/core/phrase.ts`](src/core/phrase.ts) |
 | `POST /audio/transcriptions` | Hears the steps in your own video | [`src/core/make.ts`](src/core/make.ts), [`src/core/split.ts`](src/core/split.ts) |
 
-```mermaid
-flowchart TB
-  subgraph device [On your device]
-    cam[Camera] --> face[MediaPipe eye check]
-    face --> player[Turn-taking player]
-    store[(Saved lessons)] <--> player
-    maker[Lesson maker] --> store
-  end
-  subgraph server [Vercel functions, which hold the API key]
-    live[api/live]
-    job[api/job]
-  end
-  player -- "sets up a question" --> live
-  maker -- "sound and words" --> job
-  live --> iris[Sign-Speak IRIS 5]
-  job --> iris
-  cam -. "only while you ask" .-> iris
-```
+<p align="center"><img src="docs/flow.webp" alt="The eye check stays on your device. A signed question gets a short pass from api/live and is read by IRIS 5 live. Your own video sends its sound and words through api/job, and Sign-Speak hears, signs and reads back the steps." width="100%"></p>
+
+The video of your question goes straight from your browser to Sign-Speak. Our server only hands out a pass that lasts 60 seconds, so the API key never reaches the page.
 
 ## On a phone too
 
